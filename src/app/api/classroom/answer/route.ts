@@ -1,0 +1,52 @@
+import { NextRequest } from 'next/server';
+import { streamLLMText } from '@/lib/ai/llmStream';
+import { buildClassroomSystem, buildFallbackAnswer, TEACHING_FORMATS } from '@/lib/ai/teacherStyles';
+import { getTeacher } from '@/lib/ai/teachers';
+
+export const maxDuration = 60;
+export const dynamic = 'force-dynamic';
+
+interface Body {
+  question?: string;
+  teacherId?: string;
+  courseTitle?: string;
+  lessonContext?: string;
+  history?: Array<{ role: 'student' | 'teacher'; text: string }>;
+}
+
+export async function POST(req: NextRequest) {
+  let body: Body;
+  try { body = await req.json(); } catch { return new Response('Bad request', { status: 400 }); }
+  const question = (body.question || '').trim().slice(0, 1500);
+  if (!question) return new Response('Question is required', { status: 400 });
+
+  const teacher = getTeacher(body.teacherId || 'professor');
+  const format = TEACHING_FORMATS[teacher.id];
+  const course = (body.courseTitle || 'this course').slice(0, 120);
+  const system = buildClassroomSystem(teacher.id, teacher.name, course);
+  const history = (body.history || []).slice(-4).map(h => `${h.role === 'student' ? 'Student' : teacher.name}: ${String(h.text).replace(/```[\s\S]*?```/g, '[code]').slice(0, 400)}`).join('\n');
+  const user = [
+    body.lessonContext ? `Current lesson on the board (use it only if relevant):\n${body.lessonContext.slice(0, 1500)}\n` : '',
+    history ? `Recent conversation:\n${history}\n` : '',
+    `Student's question: ${question}`,
+  ].filter(Boolean).join('\n');
+
+  const encoder = new TextEncoder();
+  const stream = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      const ac = new AbortController();
+      const kill = setTimeout(() => ac.abort(), 55000);
+      let any = false;
+      try {
+        for await (const chunk of streamLLMText(system, user, { temperature: 0.55, maxTokens: format.maxTokens }, ac.signal)) {
+          any = true;
+          controller.enqueue(encoder.encode(chunk));
+        }
+      } catch { /* fall through to fallback */ }
+      clearTimeout(kill);
+      if (!any) controller.enqueue(encoder.encode(buildFallbackAnswer(teacher.id, question, body.lessonContext)));
+      controller.close();
+    },
+  });
+  return new Response(stream, { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'X-Teacher': teacher.id } });
+}

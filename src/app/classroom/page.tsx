@@ -1,659 +1,488 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import toast from 'react-hot-toast';
 import {
-  ArrowLeft, Play, Pause, SkipBack, SkipForward, Volume2, VolumeX, ListTree, Brain, Download,
-  Repeat, X, CheckCircle2, Circle, PlayCircle, Award, Box, Image as ImageIcon, LogOut,
+  ArrowLeft, Send, Square, Mic, MicOff, Volume2, VolumeX, ListTree, Brain, Download, Moon, Sun, X, SkipForward,
+  Sparkles, RefreshCw, ChevronDown, GraduationCap, Copy, Check,
 } from 'lucide-react';
 import { useClassroomState } from '@/hooks/useClassroomState';
 import { useAuth } from '@/contexts/AuthContext';
-import { playAuraVoice, stopAllVoicePlayback, sanitizeSpeechText } from '@/lib/ai/voice';
+import { useTheme } from '@/contexts/ThemeContext';
+import { playAuraVoice, stopAllVoicePlayback } from '@/lib/ai/voice';
 import { TEACHERS, getTeacher, type TeacherId } from '@/lib/ai/teachers';
-import { runCode, warmPython, detectLanguage } from '@/lib/classroom/codeRunner';
-import { hasCompletedCourse } from '@/lib/classroom/safety';
+import { TEACHING_FORMATS } from '@/lib/ai/teacherStyles';
+import { warmPython } from '@/lib/classroom/codeRunner';
 import { logUserActivity, trackStudySeconds, recordQuizResult } from '@/lib/utils/userData';
-import SmartBoard, { type BoardPage, type RunState, type BoardAnswer } from '@/components/classroom/live/SmartBoard';
-import LiveChat, { type LiveMessage, TeacherFace } from '@/components/classroom/live/LiveChat';
+import { BoardAnswerView, hiddenIndexes, parseBoard, speakable, type Block } from '@/components/classroom/live/BoardMarkdown';
+import TeacherStage from '@/components/classroom/live/TeacherStage';
 import QuizModal, { type QuizQ } from '@/components/classroom/live/QuizModal';
-import type { Avatar3DGesture, Avatar3DState } from '@/components/classroom/TeacherAvatar3D';
+import type { Avatar3DGesture, Avatar3DState } from '@/components/classroom/avatarTypes';
 
-const ExactTeacher3D = dynamic(() => import('@/components/classroom/ExactTeacher3D'), { ssr: false });
-const TeacherAvatar3D = dynamic(() => import('@/components/classroom/TeacherAvatar3D'), { ssr: false });
+interface Thread { id: string; q: string; teacherId: TeacherId; md: string; streaming: boolean; revealed: number[]; at: string; failed?: boolean }
 
-type SegKind = 'intro' | 'code' | 'run' | 'points' | 'wrap';
-interface Segment { kind: SegKind; text: string; gesture: Avatar3DGesture; page: BoardPage; pointStarts?: number[] }
+const uid = () => `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+const now = () => new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
-const ORDINALS = ['First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth'];
-const CLOSERS: Record<TeacherId, string> = {
-  professor: 'That completes this concept. If anything is unclear, ask me in the chat. Otherwise, we will continue.',
-  friend: 'Easy, right? If you have any doubt at all, just drop it in the chat. I am right here!',
-  simplifier: 'Let us pause here for a second. Any question, even a small one, type it in the chat and I will break it down.',
-  coach: 'Great work! Now edit the code on the board and run it yourself. Ask me if you get stuck.',
-  expert: 'That is how it behaves in production. Want to dig into edge cases? Ask me in the chat.',
+function gestureFor(b: Block): { g: Avatar3DGesture; label: string } {
+  switch (b.t) {
+    case 'code': return b.lang === 'text' ? { g: 'point', label: 'Pointing at the diagram' } : { g: 'write', label: 'Writing code on the board' };
+    case 'ul': case 'ol': return { g: 'count', label: 'Counting the key ideas' };
+    case 'table': return { g: 'point', label: 'Pointing at the table' };
+    case 'quote': return /\?|check|try|your turn|imagine/i.test(b.text) ? { g: 'think', label: 'Asking you a question' } : { g: 'explain', label: 'Explaining' };
+    case 'h': return { g: 'point', label: 'Writing the heading' };
+    default: return { g: 'explain', label: 'Explaining' };
+  }
+}
+
+const sentenceAt = (text: string, ci: number) => {
+  const parts = text.match(/[^.!?]+[.!?]*\s*/g) || [text];
+  let acc = 0;
+  for (const p of parts) { acc += p.length; if (ci < acc) return p.trim(); }
+  return parts[parts.length - 1].trim();
 };
 
-const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
-const now = () => new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-const uid = () => `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-
-function hasRealCode(code?: string) {
-  return !!code && code.trim().length > 0 && !code.startsWith('# Loading');
-}
-
-function buildSegments(slide: { speech: string; explanation: string; code: string; output: string; keyPoints: string[] }, teacherId: TeacherId): Segment[] {
-  const segs: Segment[] = [{ kind: 'intro', text: slide.speech, gesture: 'explain', page: 'concept' }];
-  if (hasRealCode(slide.code)) {
-    segs.push({ kind: 'code', text: `Let me write this on the board. ${slide.explanation}`, gesture: 'write', page: 'code' });
-    segs.push({ kind: 'run', text: slide.output ? 'Now let us run it, and look closely at the output.' : 'Now let us run it.', gesture: 'point', page: 'code' });
-  }
-  const kps = (slide.keyPoints || []).slice(0, 6);
-  if (kps.length) {
-    let text = 'Let us note the key points. ';
-    const starts: number[] = [];
-    kps.forEach((kp, i) => {
-      const lead = kps.length > 1 && i === kps.length - 1 ? 'And finally, ' : `${ORDINALS[i]}, `;
-      starts.push(text.length);
-      text += `${lead}${kp.replace(/\.$/, '')}. `;
-    });
-    segs.push({ kind: 'points', text: text.trim(), gesture: 'point', page: 'concept', pointStarts: starts });
-  }
-  segs.push({ kind: 'wrap', text: CLOSERS[teacherId] || CLOSERS.professor, gesture: 'explain', page: 'concept' });
-  return segs;
-}
-
-function summarize(markdown: string, max = 520) {
-  const plain = markdown.replace(/```[\s\S]*?```/g, '').replace(/[#*_`>]/g, '').replace(/\n{2,}/g, '\n').trim();
-  return plain.length > max ? `${plain.slice(0, max).replace(/\s+\S*$/, '')}…` : plain;
+function ThreadView({ thread, active, activeIdx, onReveal, setRef, accent }: {
+  thread: Thread; active: boolean; activeIdx: number; onReveal: (threadId: string, idx: number) => void; setRef: (i: number, el: HTMLDivElement | null) => void; accent: string;
+}) {
+  const blocks = useMemo(() => parseBoard(thread.md, thread.streaming), [thread.md, thread.streaming]);
+  const revealed = useMemo(() => new Set(thread.revealed), [thread.revealed]);
+  return (
+    <section className="space-y-4">
+      <div className="flex justify-end">
+        <div className="max-w-[85%] rounded-2xl rounded-tr-md bg-primary px-4 py-2.5 text-[14.5px] leading-6 text-primary-foreground shadow-sm">{thread.q}</div>
+      </div>
+      <div className="rounded-3xl border border-border bg-card/80 p-4 shadow-sm sm:p-6">
+        {blocks.length === 0 ? (
+          <div className="flex items-center gap-2 text-sm text-muted-foreground"><span className="flex gap-1"><i className="h-1.5 w-1.5 animate-bounce rounded-full bg-primary [animation-delay:-0.3s]" /><i className="h-1.5 w-1.5 animate-bounce rounded-full bg-primary [animation-delay:-0.15s]" /><i className="h-1.5 w-1.5 animate-bounce rounded-full bg-primary" /></span>{getTeacher(thread.teacherId).name} is getting the board ready…</div>
+        ) : (
+          <BoardAnswerView
+            blocks={blocks} activeIdx={active ? activeIdx : -1} streaming={thread.streaming} accent={accent}
+            gated={thread.teacherId === 'coach'} revealed={revealed}
+            onReveal={i => onReveal(thread.id, i)} setBlockRef={active ? setRef : undefined}
+          />
+        )}
+      </div>
+    </section>
+  );
 }
 
 export default function LiveClassroomPage() {
   const router = useRouter();
   const params = useSearchParams();
   const { user, loading: authLoading } = useAuth();
+  const { resolvedTheme, setTheme } = useTheme();
   const studentId = authLoading ? 'pending' : user?.uid || 'guest';
+  const uidForLog = studentId === 'pending' ? 'guest' : studentId;
   const courseParam = params.get('courseId') || params.get('course') || '1';
-  const {
-    session, currentModule, currentSlide, setPersona, goToSlideInModule, nextSlideOrModule, prevSlideOrModule,
-    currentOverallSlideNumber, totalSlides, progressPercent,
-  } = useClassroomState(courseParam, studentId);
+  const topicParam = params.get('topic') || '';
+  const { session } = useClassroomState(courseParam, studentId);
+  const courseTitle = topicParam || session.courseTitle || 'your course';
 
   // ── Teacher
   const initialTeacher = (params.get('teacher') || params.get('style') || '').toLowerCase();
-  const [teacherId, setTeacherId] = useState<TeacherId>(() => (TEACHERS.find(t => initialTeacher.includes(t.id))?.id || 'professor'));
+  const [teacherId, setTeacherId] = useState<TeacherId>(() => TEACHERS.find(t => initialTeacher.includes(t.id))?.id || 'professor');
   const teacher = getTeacher(teacherId);
+  const fmt = TEACHING_FORMATS[teacherId];
   useEffect(() => {
     if (initialTeacher) return;
     const stored = localStorage.getItem('aura_teacher');
     if (stored && TEACHERS.some(t => t.id === stored)) setTeacherId(stored as TeacherId);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { setPersona(teacher.name); }, [teacher.name, setPersona]);
 
-  const [avatarMode, setAvatarMode] = useState<'exact' | 'rig'>('exact');
-  useEffect(() => { const m = localStorage.getItem('aura_avatar_mode'); if (m === 'rig' || m === 'exact') setAvatarMode(m); }, []);
-
-  // ── Live state
-  const [joined, setJoined] = useState(false);
-  const [playing, setPlaying] = useState(false);
+  // ── State
+  const [threads, setThreads] = useState<Thread[]>([]);
+  const [input, setInput] = useState('');
   const [voiceOn, setVoiceOn] = useState(true);
   const [speed, setSpeed] = useState(1);
-  const [autoNext, setAutoNext] = useState(true);
-  const [segIdx, setSegIdx] = useState(0);
-  const [segProgress, setSegProgress] = useState(0);
-  const [lessonDone, setLessonDone] = useState(false);
-  const [countdown, setCountdown] = useState<number | null>(null);
-  const [teacherState, setTeacherState] = useState<Avatar3DState>('idle');
   const [gesture, setGesture] = useState<Avatar3DGesture>('wave');
-  const [page, setPage] = useState<BoardPage>('concept');
-  const [code, setCode] = useState(currentSlide.code);
-  const [run, setRun] = useState<RunState>({ status: 'idle', output: '' });
-  const [answer, setAnswer] = useState<BoardAnswer | null>(null);
-  const [messages, setMessages] = useState<LiveMessage[]>([]);
-  const [thinking, setThinking] = useState(false);
-  const [lessonPaused, setLessonPaused] = useState(false);
+  const [tState, setTState] = useState<Avatar3DState>('idle');
+  const [action, setAction] = useState('');
+  const [caption, setCaption] = useState('');
+  const [activeIdx, setActiveIdx] = useState(-1);
   const [showLessons, setShowLessons] = useState(false);
   const [showQuiz, setShowQuiz] = useState(false);
-  const [elapsed, setElapsed] = useState(0);
-  const [visited, setVisited] = useState<string[]>([]);
+  const [listening, setListening] = useState(false);
+  const [teacherMenu, setTeacherMenu] = useState<string | null>(null);
+  const [copied, setCopied] = useState<string | null>(null);
 
-  const tokenRef = useRef(0);
-  const rafRef = useRef(0);
-  const askAbort = useRef<AbortController | null>(null);
-  const completedRef = useRef(new Set<string>());
-  const voiceWarned = useRef(false);
-  const chatInputRef = useRef<HTMLTextAreaElement>(null);
-  const stateRef = useRef({ voiceOn, speed, autoNext, teacherId, playing });
-  stateRef.current = { voiceOn, speed, autoNext, teacherId, playing };
+  const active = threads[threads.length - 1];
+  const blocks = useMemo(() => (active ? parseBoard(active.md, active.streaming) : []), [active]);
+  const hidden = useMemo(() => hiddenIndexes(blocks, active?.teacherId === 'coach', new Set(active?.revealed || [])), [blocks, active]);
+  const streaming = !!active?.streaming;
 
-  const segments = useMemo(() => buildSegments(currentSlide, teacherId), [currentSlide, teacherId]);
-  const segRef = useRef(segments);
-  segRef.current = segments;
-  const seg = segments[Math.min(segIdx, segments.length - 1)];
-  const fileName = useMemo(() => {
-    const lang = detectLanguage(currentSlide.code);
-    const base = currentSlide.exampleTitle?.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'lesson';
-    return `${base}.${lang === 'python' ? 'py' : lang === 'javascript' ? 'js' : 'txt'}`;
-  }, [currentSlide.code, currentSlide.exampleTitle]);
+  const abortRef = useRef<AbortController | null>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const blockEls = useRef<Record<number, HTMLDivElement | null>>({});
+  const lastUserScroll = useRef(0);
+  const recogRef = useRef<any>(null);
+  const lessonCtxRef = useRef('');
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const narr = useRef({ threadId: '', spoken: new Set<number>(), busy: false, token: 0, current: -1, timer: 0 as any });
+  const latest = useRef({ blocks, hidden, streaming, voiceOn, speed, teacherId, threadId: active?.id || '' });
+  latest.current = { blocks, hidden, streaming, voiceOn, speed, teacherId: active?.teacherId || teacherId, threadId: active?.id || '' };
 
-  // ── Derived board progress
-  const kindIndex = (k: SegKind) => segments.findIndex(s => s.kind === k);
-  const pastKind = (k: SegKind) => { const i = kindIndex(k); return i >= 0 && (segIdx > i || (segIdx === i && segProgress >= 1)); };
-  const inKind = (k: SegKind) => seg?.kind === k;
-  const titleProgress = !joined ? 1 : inKind('intro') ? clamp01(segProgress * 2.4) : 1;
-  const explainProgress = !joined ? 1 : inKind('intro') ? clamp01((segProgress - 0.3) / 0.65) : 1;
-  const pointsRevealed = (() => {
-    const total = currentSlide.keyPoints?.length || 0;
-    if (!joined || pastKind('points') || lessonDone) return total;
-    if (!inKind('points')) return kindIndex('points') < segIdx ? total : 0;
-    const starts = seg.pointStarts || [];
-    const at = segProgress * seg.text.length + 6;
-    return starts.filter(s => s <= at).length;
-  })();
-
-  // Code typing follows the code segment (derived, no extra renders)
-  const codeChars = (() => {
-    if (!joined) return code.length;
-    const ci = kindIndex('code');
-    if (ci < 0 || segIdx > ci || lessonDone) return code.length;
-    if (segIdx === ci) return Math.floor(code.length * clamp01(segProgress / 0.85));
-    return 0;
-  })();
-
-  // ── Narration engine
-  const cancelNarration = useCallback(() => {
-    tokenRef.current += 1;
-    cancelAnimationFrame(rafRef.current);
+  // ── Narrator: the teacher explains each block of the board once it is written
+  const cancelSpeech = useCallback(() => {
+    narr.current.token += 1; narr.current.busy = false;
+    clearTimeout(narr.current.timer);
     stopAllVoicePlayback();
   }, []);
 
-  const doRun = useCallback(async (src: string) => {
-    setRun({ status: 'running', output: '' });
-    const r = await runCode(src, { expectedOutput: currentSlide.output });
-    setRun({ status: 'done', output: r.output, ms: r.ms, simulated: r.simulated, ok: r.ok });
-  }, [currentSlide.output]);
-
-  const finishLesson = useCallback(() => {
-    setLessonDone(true);
-    setTeacherState('idle');
-    setGesture('idle');
-    const id = currentSlide.slideId;
-    if (!completedRef.current.has(id)) {
-      completedRef.current.add(id);
-      logUserActivity({ type: 'lesson', title: `Completed lesson: ${currentSlide.title}`, detail: session.courseTitle, xp: 20 }, studentId === 'pending' ? 'guest' : studentId);
+  const pump = useCallback(() => {
+    const L = latest.current, n = narr.current;
+    if (n.busy || n.threadId !== L.threadId || !L.threadId) return;
+    const idx = L.blocks.findIndex((b, i) => b.done && !n.spoken.has(i) && !L.hidden.has(i));
+    if (idx < 0) {
+      if (!L.streaming) { setTState('idle'); setGesture('idle'); setAction(''); setCaption(''); setActiveIdx(-1); }
+      else { setTState('idle'); setGesture('explain'); setAction('Writing on the board'); }
+      return;
     }
-    if (stateRef.current.autoNext && stateRef.current.playing) setCountdown(6);
-  }, [currentSlide.slideId, currentSlide.title, session.courseTitle, studentId]);
-
-  const playSegment = useCallback((idx: number) => {
-    const list = segRef.current;
-    if (idx >= list.length) { finishLesson(); return; }
-    cancelNarration();
-    const token = tokenRef.current;
-    const s = list[idx];
-    setSegIdx(idx); setSegProgress(0); setLessonDone(false);
-    setPage(s.page); setGesture(s.gesture);
-    if (s.kind === 'run') void doRun(code);
-    const { voiceOn: vo, speed: sp, teacherId: tid } = stateRef.current;
-    const len = Math.max(1, s.text.length);
-    const est = Math.max(1.6, len / (14.5 * sp));
-    let start = performance.now(), boundary = 0, started = false, timerMode = !vo;
-
-    const tick = () => {
-      if (token !== tokenRef.current) return;
-      const t = (performance.now() - start) / 1000;
-      const p = Math.min(timerMode ? 1 : 0.97, Math.max(boundary, t / est));
-      setSegProgress(p);
-      if (timerMode && t >= est) { done(); return; }
-      rafRef.current = requestAnimationFrame(tick);
+    const b = L.blocks[idx];
+    const text = speakable(b);
+    const { g, label } = gestureFor(b);
+    n.current = idx;
+    setActiveIdx(idx); setGesture(g); setAction(label);
+    if (!text) { n.spoken.add(idx); window.setTimeout(pump, 120); return; }
+    n.busy = true;
+    const token = ++n.token;
+    setCaption(text.length > 140 ? sentenceAt(text, 0) : text);
+    const extra = b.t === 'code' ? Math.min(3500, 700 + b.code.length * 10) : 250;
+    const finish = () => {
+      if (token !== n.token) return;
+      setTState('idle'); setGesture(b.t === 'code' ? 'point' : g);
+      n.timer = window.setTimeout(() => {
+        if (token !== n.token) return;
+        n.spoken.add(idx); n.busy = false; setCaption(''); pump();
+      }, extra);
     };
-    const done = () => {
-      if (token !== tokenRef.current) return;
-      cancelAnimationFrame(rafRef.current);
-      setSegProgress(1);
-      setTeacherState('idle');
-      window.setTimeout(() => { if (token === tokenRef.current) playSegment(idx + 1); }, 450);
-    };
-    if (vo) {
-      setTeacherState('speaking');
-      playAuraVoice({
-        text: s.text, teacherId: tid, speed: sp,
-        onStart: () => { if (token !== tokenRef.current) return; started = true; start = performance.now(); setTeacherState('speaking'); },
-        onBoundary: (_w, ci) => { boundary = clamp01(ci / len); },
-        onEnd: () => {
-          if (token !== tokenRef.current) return;
-          if (!started) {
-            // Audio could not play — keep the lesson flowing with captions.
-            timerMode = true; setTeacherState('idle');
-            if (!voiceWarned.current) { voiceWarned.current = true; toast('Audio is unavailable here, so the lesson continues with live captions.', { icon: '💬' }); }
-            return;
-          }
-          done();
-        },
-      });
-    } else {
-      setTeacherState('idle');
-    }
-    rafRef.current = requestAnimationFrame(tick);
-  }, [cancelNarration, doRun, code, finishLesson]);
+    const timerMode = () => { setTState('idle'); n.timer = window.setTimeout(finish, Math.max(1200, (text.length / (15 * L.speed)) * 1000)); };
+    if (!L.voiceOn) { timerMode(); return; }
+    let started = false;
+    setTState('speaking');
+    playAuraVoice({
+      text, teacherId: L.teacherId, speed: L.speed,
+      onStart: () => { if (token !== n.token) return; started = true; setTState('speaking'); },
+      onBoundary: (_w, ci) => { if (token !== n.token || text.length <= 140) return; setCaption(sentenceAt(text, ci)); },
+      onEnd: () => { if (token !== n.token) return; if (!started) { timerMode(); return; } finish(); },
+    });
+  }, []);
 
-  // New lesson → reset the board, keep teaching if class is live
+  useEffect(() => { pump(); }, [blocks, streaming, hidden, pump]);
+
+  // voice toggle / speed change restarts the block being spoken
   useEffect(() => {
-    cancelNarration();
-    setCountdown(null);
-    setCode(currentSlide.code);
-    setRun({ status: 'idle', output: '' });
-    setAnswer(null);
-    setPage('concept');
-    setSegIdx(0); setSegProgress(0); setLessonDone(false);
-    setVisited(v => v.includes(currentSlide.slideId) ? v : [...v, currentSlide.slideId]);
-    if (detectLanguage(currentSlide.code) === 'python') warmPython();
-    if (joined) {
-      setMessages(m => [...m, { id: uid(), from: 'system', text: `Lesson ${currentOverallSlideNumber} · ${currentSlide.title}`, at: now() }]);
-      if (stateRef.current.playing) {
-        const id = window.setTimeout(() => playSegment(0), 700);
-        return () => window.clearTimeout(id);
-      }
-    }
-  }, [currentSlide.slideId]); // eslint-disable-line react-hooks/exhaustive-deps
+    const n = narr.current;
+    if (n.busy) { cancelSpeech(); window.setTimeout(pump, 50); }
+  }, [voiceOn]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Auto-advance countdown
-  useEffect(() => {
-    if (countdown === null) return;
-    if (countdown <= 0) { setCountdown(null); nextSlideOrModule(); return; }
-    const id = window.setTimeout(() => setCountdown(c => (c === null ? null : c - 1)), 1000);
-    return () => window.clearTimeout(id);
-  }, [countdown, nextSlideOrModule]);
-
-  // Cleanup on unmount
-  useEffect(() => () => { cancelNarration(); askAbort.current?.abort(); }, [cancelNarration]);
-
-  // Study-time tracking + live timer
-  useEffect(() => {
-    if (!joined) return;
-    const t = window.setInterval(() => setElapsed(e => e + 1), 1000);
-    const s = window.setInterval(() => {
-      if (document.visibilityState === 'visible') trackStudySeconds(15, studentId === 'pending' ? 'guest' : studentId);
-    }, 15000);
-    return () => { window.clearInterval(t); window.clearInterval(s); };
-  }, [joined, studentId]);
-
-  // ── Controls
-  const join = () => {
-    setJoined(true); setPlaying(true); stateRef.current.playing = true;
-    setMessages([
-      { id: uid(), from: 'teacher', text: `Hi! I'm **${teacher.name}**, your ${teacher.role.toLowerCase()} for **${session.courseTitle}**. I'll explain on the smart board and write the code live. Ask me anything here at any time — I'll pause and answer.`, at: now(), animate: true },
-      { id: uid(), from: 'system', text: `Lesson ${currentOverallSlideNumber} · ${currentSlide.title}`, at: now() },
-    ]);
-    logUserActivity({ type: 'study', title: `Joined live class with ${teacher.name}`, detail: session.courseTitle, xp: 5 }, studentId === 'pending' ? 'guest' : studentId);
-    window.setTimeout(() => playSegment(0), 400);
+  const skipSpeech = () => {
+    const n = narr.current;
+    if (n.current >= 0) n.spoken.add(n.current);
+    cancelSpeech(); setCaption(''); pump();
   };
 
-  const pause = useCallback(() => {
-    cancelNarration(); setPlaying(false); setTeacherState('idle'); setGesture('idle'); setCountdown(null);
-  }, [cancelNarration]);
+  // ── Auto-follow the teacher unless the student scrolled away
+  useEffect(() => {
+    const el = activeIdx >= 0 ? blockEls.current[activeIdx] : null;
+    if (!el || Date.now() - lastUserScroll.current < 3500) return;
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, [activeIdx]);
+  useEffect(() => {
+    if (!active?.streaming || activeIdx >= 0) return;
+    if (Date.now() - lastUserScroll.current > 3500) scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' });
+  }, [active?.md, active?.streaming, activeIdx]);
 
-  const resume = useCallback(() => {
-    setLessonPaused(false); setPlaying(true); stateRef.current.playing = true;
-    if (lessonDone) { nextSlideOrModule(); return; }
-    setPage(segRef.current[segIdx]?.page || 'concept');
-    playSegment(segIdx);
-  }, [lessonDone, nextSlideOrModule, playSegment, segIdx]);
+  // ── Ask (streams the answer onto the board)
+  const ask = useCallback(async (question: string, opts: { teacher?: TeacherId; ctx?: string } = {}) => {
+    const q = question.trim();
+    if (!q) return;
+    abortRef.current?.abort();
+    cancelSpeech();
+    const tid = opts.teacher || teacherId;
+    if (opts.teacher && opts.teacher !== teacherId) { setTeacherId(opts.teacher); localStorage.setItem('aura_teacher', opts.teacher); }
+    const id = uid();
+    narr.current = { ...narr.current, threadId: id, spoken: new Set(), busy: false, current: -1 };
+    lastUserScroll.current = 0;
+    const history = threads.slice(-3).flatMap(t => [{ role: 'student' as const, text: t.q }, { role: 'teacher' as const, text: t.md }]);
+    setThreads(ts => [...ts.map(t => ({ ...t, streaming: false })), { id, q, teacherId: tid, md: '', streaming: true, revealed: [], at: now() }]);
+    setInput(''); setActiveIdx(-1); setCaption('');
+    setTState('thinking'); setGesture('think'); setAction('Thinking about your question');
+    logUserActivity({ type: 'study', title: `Asked ${getTeacher(tid).name}: ${q.slice(0, 60)}`, detail: courseTitle, xp: 5 }, uidForLog);
+    const ac = new AbortController(); abortRef.current = ac;
+    try {
+      const res = await fetch('/api/classroom/answer', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ac.signal,
+        body: JSON.stringify({ question: q, teacherId: tid, courseTitle, lessonContext: opts.ctx ?? lessonCtxRef.current, history }),
+      });
+      if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);
+      const reader = res.body.getReader(); const dec = new TextDecoder();
+      let acc = '', pending = false;
+      const flush = () => { pending = false; setThreads(ts => ts.map(t => (t.id === id ? { ...t, md: acc } : t))); };
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        acc += dec.decode(value, { stream: true });
+        if (!pending) { pending = true; requestAnimationFrame(flush); }
+      }
+      acc += dec.decode();
+      setThreads(ts => ts.map(t => (t.id === id ? { ...t, md: acc, streaming: false } : t)));
+    } catch (e: any) {
+      if (e?.name === 'AbortError') { setThreads(ts => ts.map(t => (t.id === id ? { ...t, streaming: false } : t))); return; }
+      setThreads(ts => ts.map(t => (t.id === id ? { ...t, md: t.md || '## Something went wrong\n\nI could not reach the AI service. Please try again in a moment.', streaming: false, failed: true } : t)));
+      toast.error('Could not reach the AI teacher. Try again.');
+    }
+  }, [teacherId, threads, courseTitle, uidForLog, cancelSpeech]);
 
-  const togglePlay = () => (playing ? pause() : resume());
-  const replay = () => { setPlaying(true); stateRef.current.playing = true; setLessonPaused(false); playSegment(0); };
+  const stopAnswer = () => { abortRef.current?.abort(); cancelSpeech(); setTState('idle'); setGesture('idle'); setAction(''); setCaption(''); };
 
-  const raiseHand = useCallback(() => {
-    if (!joined) return;
-    if (playing) { pause(); setLessonPaused(true); }
-    if (!thinking) { setTeacherState('listening'); setGesture('listen'); }
-  }, [joined, playing, pause, thinking]);
+  const reveal = (threadId: string, idx: number) => {
+    setThreads(ts => ts.map(t => (t.id === threadId && !t.revealed.includes(idx) ? { ...t, revealed: [...t.revealed, idx] } : t)));
+    toast('Revealed', { icon: '👀', duration: 900 });
+  };
+
+  const submit = () => { if (!input.trim() || streaming) return; void ask(input); };
 
   const switchTeacher = (id: TeacherId) => {
     if (id === teacherId) return;
-    cancelNarration(); askAbort.current?.abort(); setThinking(false);
-    setTeacherId(id);
-    localStorage.setItem('aura_teacher', id);
+    setTeacherId(id); localStorage.setItem('aura_teacher', id);
     const p = new URLSearchParams(params.toString()); p.set('teacher', id);
     router.replace(`/classroom?${p.toString()}`, { scroll: false });
-    const t = getTeacher(id);
-    setMessages(m => [...m, { id: uid(), from: 'system', text: `${t.name} has taken over the class`, at: now() }]);
-    setGesture('wave');
-    if (joined && playing) window.setTimeout(() => playSegment(segIdx), 600);
+    if (!streaming) { setGesture('wave'); setAction(`${getTeacher(id).name} joined`); window.setTimeout(() => { if (!latest.current.streaming) { setAction(''); setGesture('idle'); } }, 2200); }
+    toast.success(`${getTeacher(id).name} will answer in a "${TEACHING_FORMATS[id].format}" style`);
   };
 
-  const setMode = (m: 'exact' | 'rig') => { setAvatarMode(m); localStorage.setItem('aura_avatar_mode', m); };
-
-  // ── Ask the teacher (live chat)
-  const ask = async (question: string) => {
-    if (/^quiz me/i.test(question)) { setShowQuiz(true); return; }
-    if (!joined) setJoined(true);
-    cancelNarration(); setPlaying(false); setLessonPaused(true); setCountdown(null);
-    askAbort.current?.abort();
-    const ctrl = new AbortController(); askAbort.current = ctrl;
-    const history = messages.filter(m => m.from !== 'system').slice(-8).map(m => ({ role: m.from === 'student' ? 'user' : 'assistant', sender: m.from === 'student' ? 'Student' : teacher.name, text: m.text, content: m.text }));
-    setMessages(m => [...m, { id: uid(), from: 'student', text: question, at: now() }]);
-    setThinking(true); setTeacherState('thinking'); setGesture('think');
-    try {
-      const res = await fetch('/api/ask-professor', {
-        method: 'POST', signal: ctrl.signal, headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          question, persona: teacherId, courseTitle: session.courseTitle, currentTopic: currentModule.moduleTitle,
-          difficulty: session.difficulty, history,
-          currentSlide: { title: currentSlide.title, speech: currentSlide.speech, explanation: currentSlide.explanation, code, keyPoints: currentSlide.keyPoints },
-        }),
-      });
-      const json = await res.json();
-      if (ctrl.signal.aborted) return;
-      const d = json.data || json;
-      if (!res.ok && !d?.answer) throw new Error('unavailable');
-      const text: string = d.answer || 'Let us break this down step by step.';
-      const codeSnippet: string | undefined = d.codeSnippet || undefined;
-      setMessages(m => [...m, { id: uid(), from: 'teacher', text, code: codeSnippet, output: d.output || undefined, at: now(), animate: true, followUp: d.suggestedFollowUp || undefined, answer: true }]);
-      logUserActivity({ type: 'question', title: `Asked ${teacher.name}: ${question.slice(0, 60)}`, detail: currentSlide.title, xp: 5 }, studentId === 'pending' ? 'guest' : studentId);
-
-      const boardText = summarize(text);
-      const board: BoardAnswer = { question, text: boardText, code: codeSnippet, output: d.output || undefined, textProgress: 0, codeChars: 0 };
-      setAnswer(board); setPage('answer');
-      speakAnswer(d.speech || summarize(text, 700), board, d.gesture);
-    } catch {
-      if (ctrl.signal.aborted) return;
-      setMessages(m => [...m, { id: uid(), from: 'teacher', text: 'Sorry — I could not reach my notes just now. Please ask again in a moment.', at: now() }]);
-      setTeacherState('idle'); setGesture('idle');
-    } finally {
-      if (askAbort.current === ctrl) setThinking(false);
-    }
+  // greeting
+  const greet = () => {
+    cancelSpeech();
+    narr.current.threadId = ''; setAction('Welcoming you'); setGesture('wave');
+    const text = fmt.greeting(courseTitle).replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '');
+    setCaption(text);
+    if (!voiceOn) { window.setTimeout(() => { setAction(''); setCaption(''); setGesture('idle'); }, 5000); return; }
+    setTState('speaking');
+    playAuraVoice({ text, teacherId, speed, onStart: () => setTState('speaking'), onEnd: () => { setTState('idle'); setGesture('idle'); setAction(''); setCaption(''); } });
   };
 
-  const speakAnswer = (speech: string, board: BoardAnswer, g?: string) => {
-    cancelNarration();
-    const token = tokenRef.current;
-    const text = sanitizeSpeechText(speech);
-    const len = Math.max(1, text.length);
-    const est = Math.max(2, len / (14.5 * speed));
-    let start = performance.now(), boundary = 0, started = false, timerMode = !voiceOn;
-    setGesture(board.code ? 'write' : ((g as Avatar3DGesture) || 'explain'));
-    const tick = () => {
-      if (token !== tokenRef.current) return;
-      const t = (performance.now() - start) / 1000;
-      const p = Math.min(1, Math.max(boundary, t / est));
-      setAnswer(a => a && { ...a, textProgress: clamp01(p * 1.3), codeChars: a.code ? Math.floor(a.code.length * clamp01((p - 0.15) / 0.7)) : 0 });
-      if (timerMode && t >= est) { end(); return; }
-      rafRef.current = requestAnimationFrame(tick);
-    };
-    const end = () => {
-      if (token !== tokenRef.current) return;
-      cancelAnimationFrame(rafRef.current);
-      setAnswer(a => a && { ...a, textProgress: 1, codeChars: a.code?.length || 0 });
-      setTeacherState('idle'); setGesture('idle');
-    };
-    if (voiceOn) {
-      setTeacherState('speaking');
-      playAuraVoice({
-        text, teacherId, speed,
-        onStart: () => { if (token === tokenRef.current) { started = true; start = performance.now(); } },
-        onBoundary: (_w, ci) => { boundary = clamp01(ci / len); },
-        onEnd: () => { if (token !== tokenRef.current) return; if (!started) { timerMode = true; setTeacherState('idle'); return; } end(); },
-      });
-    }
-    rafRef.current = requestAnimationFrame(tick);
+  // ── Lessons (course outline) → ask the teacher to teach one
+  const lessons = useMemo(() => session.modules.map(m => ({ id: m.moduleId, title: m.moduleTitle, slides: m.slides })), [session.modules]);
+  const teachLesson = (s: { title: string; explanation: string; keyPoints: string[]; code: string }) => {
+    setShowLessons(false);
+    const ctx = `${s.title}\n${s.explanation}\nKey points: ${(s.keyPoints || []).join('; ')}\n${s.code && !s.code.startsWith('# Loading') ? `Example code:\n${s.code}` : ''}`;
+    lessonCtxRef.current = ctx;
+    void ask(`Teach me: ${s.title}`, { ctx });
   };
+  const suggestions = useMemo(() => {
+    const first = lessons[0]?.slides?.slice(0, 2).map(s => `Teach me: ${s.title}`) || [];
+    return [...fmt.chips.slice(0, 3), ...first].slice(0, 5);
+  }, [fmt, lessons]);
 
-  const showOnBoard = (m: LiveMessage) => {
-    const q = [...messages].reverse().find(x => x.from === 'student' && messages.indexOf(x) < messages.indexOf(m));
-    setAnswer({ question: q?.text || 'From the chat', text: summarize(m.text), code: m.code, output: m.output, textProgress: 1, codeChars: m.code?.length || 0 });
-    setPage('answer');
-  };
-
-  // ── Quiz fallback built from this course's real lesson content
-  const fallbackQuiz = useCallback((): QuizQ[] => {
-    const pool = session.modules.flatMap(m => m.slides.flatMap(s => s.keyPoints.map(k => ({ k, slide: s.title }))));
-    const own = currentModule.slides.flatMap(s => s.keyPoints.map(k => ({ k, slide: s.title })));
-    const picks = (own.length ? own : pool).slice(0, 5);
-    return picks.map((p, i) => {
-      const distractors = pool.filter(x => x.slide !== p.slide).sort(() => Math.random() - 0.5).slice(0, 3).map(x => x.k);
-      while (distractors.length < 3) distractors.push('None of the above applies to this lesson');
-      const options = [...distractors];
-      const at = (i * 7 + 1) % 4;
-      options.splice(at, 0, p.k);
-      return { question: `Which statement is true about “${p.slide}”?`, options, correctIndex: at, explanation: `On the board we noted: ${p.k}.` };
-    });
-  }, [session.modules, currentModule.slides]);
-
-  // ── Notes export
-  const downloadNotes = () => {
-    const slides = session.modules.flatMap(m => m.slides.map(s => ({ ...s, module: m.moduleTitle }))).filter(s => visited.includes(s.slideId));
-    const qa = messages.filter(m => m.from !== 'system');
-    const md = [
-      `# ${session.courseTitle} — Class notes`, `Teacher: ${teacher.name} (${teacher.role}) · ${new Date().toLocaleString()}`, '',
-      ...slides.flatMap(s => [`## ${s.title}`, `_${s.module}_`, '', s.explanation, '', ...s.keyPoints.map(k => `- ${k}`), '', hasRealCode(s.code) ? '```\n' + s.code + '\n```' : '', s.output ? `Output:\n\`\`\`\n${s.output}\n\`\`\`` : '', '']),
-      qa.length ? '## Questions in class' : '',
-      ...qa.map(m => `**${m.from === 'student' ? 'You' : teacher.name}:** ${m.text}${m.code ? '\n```\n' + m.code + '\n```' : ''}\n`),
-    ].join('\n');
-    const blob = new Blob([md], { type: 'text/markdown' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `${session.courseTitle.replace(/[^a-z0-9]+/gi, '_')}_notes.md`;
-    a.click();
-    URL.revokeObjectURL(a.href);
-    toast.success('Notes downloaded');
-  };
-
-  // Keyboard shortcuts
+  // ── Misc
+  useEffect(() => { warmPython(); }, []);
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const tag = (e.target as HTMLElement)?.tagName;
-      if (tag === 'TEXTAREA' || tag === 'INPUT' || !joined) return;
-      if (e.code === 'Space') { e.preventDefault(); togglePlay(); }
-      if (e.key === 'ArrowRight') nextSlideOrModule();
-      if (e.key === 'ArrowLeft') prevSlideOrModule();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  });
+    const s = window.setInterval(() => { if (document.visibilityState === 'visible') trackStudySeconds(15, uidForLog); }, 15000);
+    return () => window.clearInterval(s);
+  }, [uidForLog]);
+  useEffect(() => () => { abortRef.current?.abort(); cancelSpeech(); recogRef.current?.stop?.(); }, [cancelSpeech]);
+  useEffect(() => { const el = textareaRef.current; if (el) { el.style.height = '0px'; el.style.height = `${Math.min(140, el.scrollHeight)}px`; } }, [input]);
 
-  // Captions (current sentence with spoken words highlighted)
-  const caption = useMemo(() => {
-    if (!joined || !seg || !playing) return null;
-    const text = seg.text;
-    const at = Math.floor(segProgress * text.length);
-    const sentStart = Math.max(text.lastIndexOf('. ', Math.max(0, at - 1)) + 2, 0);
-    const startIdx = sentStart >= text.length ? 0 : sentStart;
-    let endIdx = text.indexOf('. ', at);
-    endIdx = endIdx < 0 ? text.length : endIdx + 1;
-    return { spoken: text.slice(startIdx, Math.max(startIdx, at)), rest: text.slice(Math.max(startIdx, at), endIdx) };
-  }, [joined, seg, segProgress, playing]);
+  const toggleMic = () => {
+    const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SR) { toast.error('Voice input is not supported in this browser. Try Chrome or Edge.'); return; }
+    if (listening) { recogRef.current?.stop(); return; }
+    const r = new SR(); r.lang = 'en-IN'; r.interimResults = true; r.continuous = false;
+    r.onresult = (e: any) => setInput(Array.from(e.results).map((x: any) => x[0].transcript).join(' '));
+    r.onend = () => setListening(false); r.onerror = () => setListening(false);
+    recogRef.current = r; setListening(true); r.start();
+  };
 
-  const courseDone = hasCompletedCourse(session.modules);
-  const Avatar = avatarMode === 'exact' ? ExactTeacher3D : TeacherAvatar3D;
-  const mm = String(Math.floor(elapsed / 60)).padStart(2, '0'), ss = String(elapsed % 60).padStart(2, '0');
+  const downloadNotes = () => {
+    if (!threads.length) { toast('Ask the teacher something first, then I can save notes.'); return; }
+    const md = `# ${courseTitle} — class notes\n\n` + threads.map(t => `---\n\n**Q: ${t.q}**  _(${getTeacher(t.teacherId).name}, ${TEACHING_FORMATS[t.teacherId].format})_\n\n${t.md}\n`).join('\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([md], { type: 'text/markdown' }));
+    a.download = `${courseTitle.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-notes.md`; a.click();
+    URL.revokeObjectURL(a.href);
+  };
+  const copyAnswer = async (t: Thread) => { try { await navigator.clipboard.writeText(t.md); setCopied(t.id); setTimeout(() => setCopied(null), 1400); } catch { /* ignore */ } };
+
+  const quizContext = threads.slice(-2).map(t => `${t.q}\n${t.md.replace(/```[\s\S]*?```/g, '')}`).join('\n\n').slice(0, 1800) || lessonCtxRef.current;
+  const fallbackQuiz = (): QuizQ[] => [
+    { question: `Which of these best describes what you just studied in ${courseTitle}?`, options: ['A concept explained on the board', 'A random fact', 'Something unrelated', 'A hardware spec'], correctIndex: 0, explanation: 'Ask the teacher a question first and the quiz will use it.' },
+  ];
+
+  const empty = threads.length === 0;
+  const dark = resolvedTheme === 'dark';
 
   return (
-    <main className="flex h-[100dvh] flex-col overflow-hidden bg-[#070b16] text-slate-100">
-      {/* ── Header */}
-      <header className="flex h-14 shrink-0 items-center gap-3 border-b border-white/10 bg-[#0a1020] px-3 sm:px-4">
-        <Link href={`/select-teacher?course=${encodeURIComponent(session.courseId)}`} onClick={() => cancelNarration()} aria-label="Change teacher" className="rounded-lg p-2 text-slate-400 hover:bg-white/10"><ArrowLeft className="h-4 w-4" /></Link>
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-semibold">{session.courseTitle}</p>
-          <p className="truncate text-[11px] text-slate-400">{currentModule.moduleTitle}</p>
+    <div className="flex h-[100dvh] flex-col bg-background text-foreground">
+      {/* ── Top bar */}
+      <header className="z-20 flex shrink-0 items-center gap-2 border-b border-border bg-background/90 px-3 py-2 backdrop-blur sm:px-5">
+        <button onClick={() => router.back()} className="grid h-9 w-9 place-items-center rounded-xl border border-border text-muted-foreground transition hover:bg-accent hover:text-foreground" aria-label="Back"><ArrowLeft className="h-4 w-4" /></button>
+        <Link href="/" className="hidden items-center gap-2 sm:flex"><span className="grid h-8 w-8 place-items-center rounded-xl bg-primary text-primary-foreground"><GraduationCap className="h-4 w-4" /></span></Link>
+        <div className="min-w-0 flex-1 leading-tight">
+          <p className="truncate text-sm font-semibold">Live Classroom <span className="text-muted-foreground">· {courseTitle}</span></p>
+          <p className="truncate text-[11px] text-muted-foreground">{teacher.name} · {fmt.format}</p>
         </div>
-        <div className="hidden md:flex items-center gap-3">
-          <span className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold ${joined ? 'bg-rose-500/15 text-rose-300' : 'bg-white/5 text-slate-400'}`}>
-            <span className={`h-1.5 w-1.5 rounded-full ${joined ? 'bg-rose-400 animate-pulse' : 'bg-slate-500'}`} />LIVE {joined && `${mm}:${ss}`}
-          </span>
-          <div className="w-40">
-            <div className="flex justify-between text-[10px] text-slate-400"><span>Lesson {currentOverallSlideNumber}/{totalSlides}</span><span>{progressPercent}%</span></div>
-            <div className="mt-1 h-1.5 rounded-full bg-white/10"><div className="h-full rounded-full transition-all" style={{ width: `${progressPercent}%`, background: teacher.color }} /></div>
-          </div>
-        </div>
-        <div className="flex items-center gap-1" role="group" aria-label="Switch teacher">
+        <div className="hidden items-center gap-1 rounded-2xl border border-border bg-card p-1 md:flex" role="tablist" aria-label="Choose teacher">
           {TEACHERS.map(t => (
-            <button key={t.id} onClick={() => switchTeacher(t.id)} title={`${t.name} · ${t.role}`} aria-pressed={t.id === teacherId}
-              className={`rounded-full transition ${t.id === teacherId ? 'ring-2 scale-110' : 'opacity-60 hover:opacity-100'}`} style={{ ['--tw-ring-color' as any]: t.color }}>
-              <TeacherFace id={t.id} name={t.name} color={t.color} className="h-7 w-7" />
+            <button key={t.id} onClick={() => switchTeacher(t.id)} role="tab" aria-selected={t.id === teacherId} title={`${t.name} — ${TEACHING_FORMATS[t.id].format}`}
+              className={`relative h-8 w-8 overflow-hidden rounded-xl transition ${t.id === teacherId ? 'ring-2 ring-primary ring-offset-2 ring-offset-background' : 'opacity-70 hover:opacity-100'}`}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={`/teachers/exact/${t.id}.webp`} alt={t.name} className="h-full w-full scale-[2.2] object-cover object-[50%_6%]" />
             </button>
           ))}
         </div>
-        <Link href="/dashboard" onClick={() => cancelNarration()} className="hidden sm:flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs text-slate-300 hover:bg-white/10"><LogOut className="h-3.5 w-3.5" />Leave</Link>
+        <div className="flex items-center gap-1">
+          <button onClick={() => { setVoiceOn(v => !v); if (voiceOn) stopAllVoicePlayback(); }} className="grid h-9 w-9 place-items-center rounded-xl border border-border text-muted-foreground transition hover:bg-accent hover:text-foreground" aria-label={voiceOn ? 'Mute teacher' : 'Unmute teacher'} title={voiceOn ? 'Mute teacher voice' : 'Teacher voice off'}>{voiceOn ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}</button>
+          <select value={speed} onChange={e => setSpeed(Number(e.target.value))} aria-label="Speaking speed" className="hidden h-9 rounded-xl border border-border bg-card px-2 text-xs text-foreground sm:block">
+            {[0.8, 1, 1.15, 1.3].map(s => <option key={s} value={s}>{s}x</option>)}
+          </select>
+          <button onClick={() => setShowLessons(true)} className="hidden h-9 items-center gap-1.5 rounded-xl border border-border px-3 text-xs font-medium text-muted-foreground transition hover:bg-accent hover:text-foreground sm:flex"><ListTree className="h-4 w-4" />Lessons</button>
+          <button onClick={() => setShowQuiz(true)} className="hidden h-9 items-center gap-1.5 rounded-xl border border-border px-3 text-xs font-medium text-muted-foreground transition hover:bg-accent hover:text-foreground sm:flex"><Brain className="h-4 w-4" />Quiz</button>
+          <button onClick={downloadNotes} className="hidden h-9 w-9 place-items-center rounded-xl border border-border text-muted-foreground transition hover:bg-accent hover:text-foreground sm:grid" aria-label="Download notes" title="Download notes"><Download className="h-4 w-4" /></button>
+          <button onClick={() => setTheme(dark ? 'light' : 'dark')} className="grid h-9 w-9 place-items-center rounded-xl border border-border text-muted-foreground transition hover:bg-accent hover:text-foreground" aria-label="Toggle night mode" title="Day / night mode">{dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}</button>
+        </div>
       </header>
 
-      {/* ── Stage + chat */}
-      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-2 sm:p-3 lg:flex-row lg:overflow-hidden">
-        <section className="relative h-[72vh] min-h-[480px] shrink-0 overflow-hidden rounded-3xl lg:h-auto lg:min-h-0 lg:flex-1"
-          style={{ background: 'radial-gradient(ellipse 70% 40% at 50% -5%, rgba(255,236,200,0.18), transparent 70%), linear-gradient(180deg,#1b2336 0%,#161d2e 70%,#121826 100%)' }}>
-          {/* wall panels */}
-          <div aria-hidden className="absolute inset-0 opacity-[0.07]" style={{ backgroundImage: 'repeating-linear-gradient(90deg, rgba(255,255,255,0.5) 0 1px, transparent 1px 120px)' }} />
-          {/* floor */}
-          <div aria-hidden className="absolute inset-x-0 bottom-0 h-[17%]" style={{ background: 'linear-gradient(180deg,#3b2a1f 0%,#2a1d15 100%)', boxShadow: 'inset 0 6px 14px rgba(0,0,0,0.45)' }}>
-            <div className="absolute inset-0 opacity-25" style={{ backgroundImage: 'repeating-linear-gradient(90deg, rgba(0,0,0,0.5) 0 2px, transparent 2px 90px)' }} />
-          </div>
-
-          {/* Smart board */}
-          <div className="absolute left-[3%] right-[3%] top-[3%] bottom-[38%] lg:right-[25%] lg:bottom-[20%]">
-            <SmartBoard
-              page={page} onPageChange={setPage} slide={currentSlide} moduleTitle={currentModule.moduleTitle}
-              lessonLabel={`Lesson ${currentOverallSlideNumber} of ${totalSlides}`}
-              titleProgress={titleProgress} speechProgress={explainProgress} pointsRevealed={pointsRevealed}
-              code={code} codeChars={codeChars} codeTyping={joined && seg?.kind === 'code' && segProgress < 0.86}
-              onCodeChange={setCode} onResetCode={() => setCode(currentSlide.code)}
-              run={run} onRun={src => { void doRun(src); setPage('code'); }}
-              answer={answer} accent={teacher.color} live={joined} courseId={session.courseId} fileName={fileName}
-            />
-          </div>
-
-          {/* Teacher */}
-          <div className="absolute bottom-[2%] right-0 h-[46%] w-[46%] sm:w-[36%] lg:h-[88%] lg:w-[29%]">
-            <Avatar key={`${teacherId}-${avatarMode}`} teacherStyle={teacherId} gesture={gesture} state={thinking ? 'thinking' : teacherState} boardSide="left" className="h-full w-full" />
-            <div className="pointer-events-none absolute bottom-1 left-1/2 flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full border border-white/10 bg-black/55 px-2.5 py-1 text-[11px] backdrop-blur">
-              <span className="font-semibold">{teacher.name}</span><span className="text-slate-400">{teacher.role}</span>
-              {teacherState === 'speaking' && <span className="flex items-end gap-[2px] h-3">{[0, 1, 2, 3].map(i => <span key={i} className="w-[2px] rounded bg-emerald-300 animate-pulse" style={{ height: `${40 + ((i * 37) % 60)}%`, animationDelay: `${i * 0.12}s` }} />)}</span>}
-              {thinking && <span className="text-amber-300">thinking…</span>}
-            </div>
-            <div className="absolute right-2 top-2 flex overflow-hidden rounded-lg border border-white/10 bg-black/50 text-[10px] backdrop-blur" role="group" aria-label="Teacher view">
-              <button onClick={() => setMode('exact')} aria-pressed={avatarMode === 'exact'} className={`flex items-center gap-1 px-2 py-1 ${avatarMode === 'exact' ? 'bg-white/20 text-white' : 'text-slate-400'}`}><ImageIcon className="h-3 w-3" />Exact</button>
-              <button onClick={() => setMode('rig')} aria-pressed={avatarMode === 'rig'} className={`flex items-center gap-1 px-2 py-1 ${avatarMode === 'rig' ? 'bg-white/20 text-white' : 'text-slate-400'}`} title="3D rig with full hand gestures"><Box className="h-3 w-3" />3D rig</button>
-            </div>
-          </div>
-
-          {/* Captions */}
-          {caption && (caption.spoken || caption.rest) && (
-            <div className="absolute bottom-[3%] left-[3%] right-[48%] sm:right-[38%] lg:right-[31%] rounded-xl bg-black/60 px-3 py-2 text-[12px] sm:text-sm leading-snug backdrop-blur" aria-live="off">
-              <span className="text-white">{caption.spoken}</span><span className="text-slate-400">{caption.rest}</span>
-            </div>
-          )}
-
-          {/* Lesson finished banner */}
-          {lessonDone && joined && (
-            <div className="absolute left-1/2 top-[44%] z-40 w-[min(92%,420px)] -translate-x-1/2 rounded-2xl border border-white/10 bg-[#0d1426]/95 p-4 text-center shadow-2xl backdrop-blur lg:left-[38%]">
-              {courseDone ? (
-                <>
-                  <Award className="mx-auto h-8 w-8 text-amber-300" />
-                  <p className="mt-2 font-semibold">Course complete! 🎉</p>
-                  <p className="text-xs text-slate-400">Your certificate is ready.</p>
-                  <Link href="/certificates" className="mt-3 inline-block rounded-xl px-4 py-2 text-sm font-semibold text-white" style={{ background: teacher.color }}>View certificate</Link>
-                </>
-              ) : (
-                <>
-                  <CheckCircle2 className="mx-auto h-7 w-7 text-emerald-400" />
-                  <p className="mt-1.5 font-semibold">Lesson complete · +20 XP</p>
-                  <p className="text-xs text-slate-400">{countdown !== null ? `Next lesson starts in ${countdown}s` : 'Ready when you are.'}</p>
-                  <div className="mt-3 flex justify-center gap-2">
-                    <button onClick={replay} className="flex items-center gap-1.5 rounded-xl border border-white/10 px-3 py-2 text-xs hover:bg-white/5"><Repeat className="h-3.5 w-3.5" />Replay</button>
-                    <button onClick={() => setShowQuiz(true)} className="flex items-center gap-1.5 rounded-xl border border-white/10 px-3 py-2 text-xs hover:bg-white/5"><Brain className="h-3.5 w-3.5" />Quiz me</button>
-                    {countdown !== null && <button onClick={() => setCountdown(null)} className="rounded-xl border border-white/10 px-3 py-2 text-xs hover:bg-white/5">Stay here</button>}
-                    <button onClick={() => { setCountdown(null); setPlaying(true); nextSlideOrModule(); }} className="flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold text-white" style={{ background: teacher.color }}>Next lesson<SkipForward className="h-3.5 w-3.5" /></button>
-                  </div>
-                </>
-              )}
-            </div>
-          )}
-
-          {/* Join overlay */}
-          {!joined && (
-            <div className="absolute inset-0 z-50 flex items-center justify-center bg-gradient-to-t from-black/70 via-black/35 to-black/10 lg:justify-start lg:pl-[8%]">
-              <div className="w-[min(90%,420px)] rounded-3xl border border-white/10 bg-[#0d1426]/90 p-6 shadow-2xl backdrop-blur">
-                <div className="flex items-center gap-3">
-                  <TeacherFace id={teacher.id} name={teacher.name} color={teacher.color} className="h-12 w-12 ring-2" />
-                  <div>
-                    <p className="text-[11px] uppercase tracking-[0.2em] text-emerald-300">Live class ready</p>
-                    <p className="text-lg font-bold">{teacher.name} is waiting for you</p>
-                  </div>
-                </div>
-                <p className="mt-3 text-sm text-slate-300">Today: <span className="font-semibold text-white">{currentSlide.title}</span></p>
-                <p className="mt-1 text-xs text-slate-400">{teacher.approach}</p>
-                <button onClick={join} className="mt-5 flex w-full items-center justify-center gap-2 rounded-2xl py-3 font-semibold text-white shadow-lg" style={{ background: teacher.color }}>
-                  <PlayCircle className="h-5 w-5" />Join live class
-                </button>
-                <p className="mt-2 text-center text-[11px] text-slate-500">Space = pause · ← → = lessons · ask anything in the chat</p>
+      {/* ── Body: smart board + teacher */}
+      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] gap-3 p-2 sm:p-4 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_380px]">
+        {/* Smart board */}
+        <div className="flex min-h-0 flex-col rounded-[30px] bg-gradient-to-b from-slate-200 to-slate-300 p-1.5 shadow-lg dark:from-slate-700 dark:to-slate-800">
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[24px] border border-border bg-background">
+            <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-4 py-2.5">
+              <div className="flex items-center gap-2 text-xs font-semibold">
+                <span className="rounded-full px-2.5 py-1 text-white" style={{ background: `color-mix(in srgb, ${teacher.color} 80%, #000)` }}>{fmt.format}</span>
+                <span className="hidden text-muted-foreground sm:inline">{fmt.blurb}</span>
+              </div>
+              <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
+                {streaming && <span className="flex items-center gap-1.5 text-primary"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-primary" />writing…</span>}
+                {tState === 'speaking' && <button onClick={skipSpeech} className="flex items-center gap-1 rounded-lg border border-border px-2 py-1 font-medium text-foreground transition hover:bg-accent"><SkipForward className="h-3 w-3" />Skip</button>}
               </div>
             </div>
-          )}
-        </section>
 
-        <LiveChat
-          className="h-[70vh] shrink-0 lg:h-auto lg:w-[360px] xl:w-[390px]"
-          teacher={teacher} messages={messages} thinking={thinking} lessonPaused={joined && lessonPaused && !playing}
-          onSend={ask} onShowOnBoard={showOnBoard} onResume={resume} onRaiseHand={raiseHand} inputRef={chatInputRef}
-        />
+            <div
+              ref={scrollRef}
+              onWheel={() => { lastUserScroll.current = Date.now(); }} onTouchMove={() => { lastUserScroll.current = Date.now(); }}
+              className="min-h-0 flex-1 overflow-y-auto scroll-smooth px-4 py-5 sm:px-8 [background-image:radial-gradient(hsl(var(--border))_1px,transparent_1px)] [background-size:22px_22px]"
+            >
+              <div className="mx-auto max-w-3xl space-y-8">
+                {empty && (
+                  <div className="flex min-h-[46vh] flex-col items-center justify-center text-center">
+                    <span className="mb-4 grid h-14 w-14 place-items-center rounded-2xl text-white shadow-lg" style={{ background: teacher.color }}><Sparkles className="h-6 w-6" /></span>
+                    <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">What do you want to learn today?</h1>
+                    <p className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">{fmt.greeting(courseTitle)}</p>
+                    <button onClick={greet} className="mt-4 flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2 text-xs font-semibold shadow-sm transition hover:bg-accent"><Volume2 className="h-3.5 w-3.5" />Hear {teacher.name} say hello</button>
+                    <div className="mt-6 flex flex-wrap justify-center gap-2">
+                      {suggestions.map(s => (
+                        <button key={s} onClick={() => { const ctxSlide = lessons.flatMap(l => l.slides).find(x => `Teach me: ${x.title}` === s); if (ctxSlide) teachLesson(ctxSlide); else void ask(s); }}
+                          className="rounded-full border border-border bg-card px-3.5 py-2 text-[13px] text-foreground shadow-sm transition hover:border-primary/50 hover:bg-primary/5">{s}</button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {threads.map((t, ti) => (
+                  <div key={t.id}>
+                    <ThreadView thread={t} active={ti === threads.length - 1} activeIdx={activeIdx} onReveal={reveal} setRef={(i, el) => { blockEls.current[i] = el; }} accent={getTeacher(t.teacherId).color} />
+                    {!t.streaming && t.md && (
+                      <div className="mt-3 flex flex-wrap items-center gap-2 pl-1 text-xs">
+                        <span className="text-muted-foreground">{getTeacher(t.teacherId).name} · {t.at}</span>
+                        <button onClick={() => copyAnswer(t)} className="flex items-center gap-1 rounded-lg border border-border px-2 py-1 text-muted-foreground transition hover:bg-accent hover:text-foreground">{copied === t.id ? <Check className="h-3 w-3 text-emerald-500" /> : <Copy className="h-3 w-3" />}Copy</button>
+                        <div className="relative">
+                          <button onClick={() => setTeacherMenu(m => (m === t.id ? null : t.id))} className="flex items-center gap-1 rounded-lg border border-border px-2 py-1 text-muted-foreground transition hover:bg-accent hover:text-foreground"><RefreshCw className="h-3 w-3" />Explain again with…<ChevronDown className="h-3 w-3" /></button>
+                          {teacherMenu === t.id && (
+                            <div className="absolute bottom-full left-0 z-20 mb-1 w-60 rounded-2xl border border-border bg-card p-1 shadow-xl">
+                              {TEACHERS.filter(x => x.id !== t.teacherId).map(x => (
+                                <button key={x.id} onClick={() => { setTeacherMenu(null); void ask(t.q, { teacher: x.id }); }} className="flex w-full items-center gap-2 rounded-xl px-2 py-1.5 text-left transition hover:bg-accent">
+                                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                                  <img src={`/teachers/exact/${x.id}.webp`} alt="" className="h-7 w-7 shrink-0 scale-100 rounded-lg object-cover object-[50%_6%]" />
+                                  <span className="leading-tight"><span className="block text-[12.5px] font-semibold text-foreground">{x.name}</span><span className="block text-[10.5px] text-muted-foreground">{TEACHING_FORMATS[x.id].format}</span></span>
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                        {ti === threads.length - 1 && <>
+                          <button onClick={() => void ask('Give me another example')} className="rounded-lg border border-border px-2 py-1 text-muted-foreground transition hover:bg-accent hover:text-foreground">Another example</button>
+                          <button onClick={() => setShowQuiz(true)} className="rounded-lg border border-border px-2 py-1 text-muted-foreground transition hover:bg-accent hover:text-foreground">Quiz me</button>
+                        </>}
+                      </div>
+                    )}
+                  </div>
+                ))}
+                <div className="h-4" />
+              </div>
+            </div>
+
+            {/* Composer */}
+            {caption && <p className="shrink-0 border-t border-border bg-primary/[0.06] px-4 py-2 text-[12.5px] leading-5 text-foreground lg:hidden">{caption}</p>}
+            <div className="shrink-0 border-t border-border bg-background/95 p-3 sm:px-6">
+              <div className="mx-auto flex max-w-3xl items-end gap-2 rounded-2xl border border-border bg-card p-2 shadow-sm transition focus-within:border-primary/60 focus-within:ring-2 focus-within:ring-primary/15">
+                <textarea
+                  ref={textareaRef} value={input} rows={1} onChange={e => setInput(e.target.value)}
+                  onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submit(); } }}
+                  placeholder={`Ask ${teacher.name} anything… e.g. "explain recursion with code"`}
+                  className="max-h-36 min-h-[40px] flex-1 resize-none bg-transparent px-2 py-2 text-[14.5px] leading-6 text-foreground outline-none placeholder:text-muted-foreground"
+                  aria-label="Ask the teacher"
+                />
+                <button onClick={toggleMic} className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl transition ${listening ? 'bg-rose-500 text-white' : 'text-muted-foreground hover:bg-accent hover:text-foreground'}`} aria-label={listening ? 'Stop listening' : 'Speak your question'}>{listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}</button>
+                {streaming ? (
+                  <button onClick={stopAnswer} className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-foreground text-background transition hover:opacity-90" aria-label="Stop"><Square className="h-3.5 w-3.5 fill-current" /></button>
+                ) : (
+                  <button onClick={submit} disabled={!input.trim()} className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground transition hover:brightness-110 disabled:opacity-40" aria-label="Send"><Send className="h-4 w-4" /></button>
+                )}
+              </div>
+              {!empty && !streaming && (
+                <div className="mx-auto mt-2 flex max-w-3xl gap-2 overflow-x-auto pb-0.5">
+                  {['Explain it differently', 'Show it with a real-world example', 'Give me a practice problem'].map(s => (
+                    <button key={s} onClick={() => void ask(s)} className="shrink-0 rounded-full border border-border bg-card px-3 py-1 text-[12px] text-muted-foreground transition hover:border-primary/50 hover:text-foreground">{s}</button>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Teacher */}
+        <TeacherStage teacher={teacher} format={fmt} gesture={gesture} state={tState} action={action} caption={caption} className="hidden min-h-0 lg:block" />
       </div>
 
-      {/* ── Control dock */}
-      <footer className="flex h-16 shrink-0 items-center justify-between gap-2 border-t border-white/10 bg-[#0a1020] px-2 sm:px-4">
-        <div className="flex items-center gap-1">
-          <button onClick={() => setShowLessons(true)} className="flex items-center gap-1.5 rounded-xl px-2.5 py-2 text-xs text-slate-300 hover:bg-white/10"><ListTree className="h-4 w-4" /><span className="hidden sm:inline">Lessons</span></button>
-          <button onClick={() => setShowQuiz(true)} className="flex items-center gap-1.5 rounded-xl px-2.5 py-2 text-xs text-slate-300 hover:bg-white/10"><Brain className="h-4 w-4" /><span className="hidden sm:inline">Quiz</span></button>
-          <button onClick={downloadNotes} className="flex items-center gap-1.5 rounded-xl px-2.5 py-2 text-xs text-slate-300 hover:bg-white/10"><Download className="h-4 w-4" /><span className="hidden sm:inline">Notes</span></button>
+      {/* Mobile teacher chip */}
+      <div className="pointer-events-none fixed bottom-[168px] right-2 z-30 lg:hidden">
+        <div className="pointer-events-auto h-40 w-24 overflow-hidden rounded-2xl border border-border bg-card shadow-xl">
+          <TeacherStage teacher={teacher} format={fmt} gesture={gesture} state={tState} action="" caption="" className="h-full w-full !rounded-2xl !border-0" />
         </div>
-        <div className="flex items-center gap-1 sm:gap-2">
-          <button onClick={prevSlideOrModule} aria-label="Previous lesson" className="rounded-xl p-2.5 text-slate-300 hover:bg-white/10"><SkipBack className="h-4 w-4" /></button>
-          <button onClick={joined ? togglePlay : join} aria-label={playing ? 'Pause lesson' : 'Play lesson'} className="grid h-11 w-11 place-items-center rounded-full text-white shadow-lg" style={{ background: teacher.color }}>
-            {playing ? <Pause className="h-5 w-5 fill-current" /> : <Play className="h-5 w-5 fill-current ml-0.5" />}
-          </button>
-          <button onClick={nextSlideOrModule} aria-label="Next lesson" className="rounded-xl p-2.5 text-slate-300 hover:bg-white/10"><SkipForward className="h-4 w-4" /></button>
-        </div>
-        <div className="flex items-center gap-1">
-          <button onClick={() => { setVoiceOn(v => !v); if (voiceOn) stopAllVoicePlayback(); }} aria-label={voiceOn ? 'Mute teacher' : 'Unmute teacher'} className="rounded-xl p-2.5 text-slate-300 hover:bg-white/10">{voiceOn ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}</button>
-          <select aria-label="Teaching speed" value={speed} onChange={e => setSpeed(Number(e.target.value))} className="rounded-lg bg-white/5 px-1.5 py-1.5 text-xs text-slate-200">
-            {[0.75, 1, 1.25, 1.5].map(v => <option key={v} value={v} className="bg-slate-900">{v}×</option>)}
-          </select>
-          <button onClick={() => setAutoNext(a => !a)} aria-pressed={autoNext} title="Continue to the next lesson automatically" className={`hidden sm:block rounded-xl px-2.5 py-2 text-xs ${autoNext ? 'text-emerald-300' : 'text-slate-500'} hover:bg-white/10`}>Auto-next</button>
-        </div>
-      </footer>
+      </div>
 
       {/* Lessons drawer */}
       {showLessons && (
-        <div className="fixed inset-0 z-[85] flex" role="dialog" aria-modal="true" aria-label="Lessons">
-          <div className="h-full w-[min(92vw,380px)] overflow-y-auto border-r border-white/10 bg-[#0c1324] p-4">
-            <div className="mb-3 flex items-center justify-between"><p className="font-semibold">Course lessons</p><button onClick={() => setShowLessons(false)} aria-label="Close" className="rounded-lg p-1.5 hover:bg-white/10"><X className="h-4 w-4" /></button></div>
-            {session.modules.map((m, mi) => (
-              <div key={m.moduleId} className="mb-4">
-                <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">{m.moduleTitle}</p>
-                {m.slides.map((s, si) => {
-                  const active = mi === session.currentModuleIndex && si === session.currentSlideIndex;
-                  const done = m.status === 'completed' || (mi === session.currentModuleIndex && si < session.currentSlideIndex);
-                  return (
-                    <button key={s.slideId} onClick={() => { goToSlideInModule(mi, si); setShowLessons(false); }}
-                      className={`flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-sm ${active ? 'bg-white/10 text-white' : 'text-slate-300 hover:bg-white/5'}`}>
-                      {done ? <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" /> : active ? <PlayCircle className="h-4 w-4 shrink-0" style={{ color: teacher.color }} /> : <Circle className="h-4 w-4 shrink-0 text-slate-600" />}
-                      <span className="line-clamp-2">{s.title}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            ))}
-          </div>
-          <button aria-label="Close lessons" className="flex-1 bg-black/60" onClick={() => setShowLessons(false)} />
+        <div className="fixed inset-0 z-50 flex justify-end bg-black/40 backdrop-blur-sm" onClick={() => setShowLessons(false)}>
+          <aside onClick={e => e.stopPropagation()} className="h-full w-full max-w-sm overflow-y-auto border-l border-border bg-background p-5 shadow-2xl">
+            <div className="mb-4 flex items-center justify-between"><h2 className="text-lg font-bold">Course lessons</h2><button onClick={() => setShowLessons(false)} className="grid h-8 w-8 place-items-center rounded-lg hover:bg-accent" aria-label="Close"><X className="h-4 w-4" /></button></div>
+            <p className="mb-4 text-xs text-muted-foreground">Pick a lesson and {teacher.name} will teach it on the board, in the {fmt.format.toLowerCase()} style.</p>
+            <div className="space-y-5">
+              {lessons.map(m => (
+                <div key={m.id}>
+                  <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{m.title}</p>
+                  <div className="space-y-1.5">
+                    {m.slides.map(s => (
+                      <button key={s.slideId} onClick={() => teachLesson(s)} className="w-full rounded-xl border border-border bg-card px-3 py-2 text-left text-[13.5px] transition hover:border-primary/50 hover:bg-primary/5">{s.title}</button>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </aside>
         </div>
       )}
 
       <QuizModal
-        open={showQuiz} onClose={() => setShowQuiz(false)} topic={currentSlide.title} courseTitle={session.courseTitle}
-        lessonContext={`${currentSlide.title}\n${currentSlide.explanation}\n${currentSlide.keyPoints.join('\n')}\n${currentSlide.code}`}
-        fallback={fallbackQuiz} accent={teacher.color}
-        onFinished={(score, total) => recordQuizResult(score, total, currentSlide.title, studentId === 'pending' ? 'guest' : studentId)}
+        open={showQuiz} onClose={() => setShowQuiz(false)} topic={active?.q || courseTitle} courseTitle={courseTitle}
+        lessonContext={quizContext} fallback={fallbackQuiz} accent={teacher.color}
+        onFinished={(score, total) => recordQuizResult(score, total, active?.q || courseTitle, uidForLog)}
       />
-    </main>
+    </div>
   );
 }

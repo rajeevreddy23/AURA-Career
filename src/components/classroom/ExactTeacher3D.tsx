@@ -19,7 +19,7 @@ import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { getTeacher } from '@/lib/ai/teachers';
 import { getSpeechFrame } from '@/lib/ai/voice';
-import type { Avatar3DGesture, Avatar3DState } from './TeacherAvatar3D';
+import type { Avatar3DGesture, Avatar3DState } from './avatarTypes';
 
 interface Pt { x: number; y: number }
 interface FaceRig {
@@ -376,7 +376,7 @@ export default function ExactTeacher3D({
       let raf = 0, last = performance.now(), t = 0;
       let open = 0, round = 0, lid = 0, blinkT = -1, nextBlink = 1.2, dbl = false;
       let gx = 0, gy = 0, tgx = 0, tgy = 0, nextGaze = 0.8, brow = 0;
-      let pitch = 0, yaw = 0, roll = 0, lean = 0, turn = 0, bounce = 0;
+      let pitch = 0, yaw = 0, roll = 0, lean = 0, turn = 0, bounce = 0, shift = 0, sway = 0;
       let lastFaceKey = '';
 
       const tick = (now: number) => {
@@ -396,16 +396,18 @@ export default function ExactTeacher3D({
 
         // ── Body language per gesture/state
         let tPitch = Math.sin(t * 1.05) * 0.02, tYaw = Math.sin(t * 0.6) * 0.04, tRoll = Math.sin(t * 0.75) * 0.025;
-        let tLean = Math.sin(t * 0.5) * 0.006, tTurn = 0, tBounce = 0, tBrow = 0;
+        let tLean = Math.sin(t * 0.5) * 0.006, tTurn = 0, tBounce = 0, tBrow = 0, tShift = 0, tSway = Math.sin(t * 0.7) * 0.004;
         if (speaking) {
           tPitch += open * 0.07 + Math.sin(t * 3.1) * 0.015; // emphasis nods
           tBrow = open > 0.55 ? 1 : 0;
         }
         switch (g) {
-          case 'point': case 'write':
-            tLean += 0.035 * side; tTurn = 0.28 * side; tYaw += 0.32 * side; tRoll += -0.04 * side; break;
+          case 'point':
+            tLean += 0.05 * side; tTurn = 0.34 * side; tYaw += 0.36 * side; tRoll += -0.05 * side; tShift = 0.05 * side; tPitch += Math.sin(t * 2.4) * 0.03; break;
+          case 'write':
+            tLean += 0.06 * side; tTurn = 0.4 * side; tYaw += 0.4 * side; tPitch += 0.06 + Math.sin(t * 5.5) * 0.025; tShift = 0.07 * side; tSway += Math.sin(t * 5.5) * 0.012; break;
           case 'explain':
-            tYaw += Math.sin(t * 1.3) * 0.07; tLean += Math.sin(t * 1.3) * 0.008; break;
+            tYaw += Math.sin(t * 1.3) * 0.09; tLean += Math.sin(t * 1.3) * 0.014; tSway += Math.sin(t * 0.9) * 0.02; tShift = Math.sin(t * 0.55) * 0.02; break;
           case 'think':
             tPitch -= 0.1; tRoll += 0.09; tYaw -= 0.08; break;
           case 'listen':
@@ -419,13 +421,15 @@ export default function ExactTeacher3D({
         pitch = damp(pitch, tPitch, 6, dt); yaw = damp(yaw, tYaw, 5, dt); roll = damp(roll, tRoll, 5, dt);
         lean = damp(lean, tLean, 4, dt); turn = damp(turn, tTurn + dragYaw, 4, dt);
         bounce = damp(bounce, tBounce, 10, dt); brow = damp(brow, tBrow, 8, dt);
+        shift = damp(shift, tShift, 3, dt); sway = damp(sway, tSway, 6, dt);
 
         const u = material.uniforms;
         (u.uHead.value as THREE.Vector3).set(pitch, yaw, roll);
         u.uBreath.value = Math.sin(t * 1.55);
-        u.uLean.value = lean;
+        u.uLean.value = lean + sway;
         u.uBounce.value = bounce;
         figure.rotation.y = turn;
+        figure.position.x = shift * W;
 
         // ── Eyes: blinks + saccades
         nextBlink -= dt;

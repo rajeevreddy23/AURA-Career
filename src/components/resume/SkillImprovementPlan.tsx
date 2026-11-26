@@ -127,24 +127,24 @@ export const SkillImprovementPlan: React.FC = () => {
       <motion.div
         initial={{ opacity: 0, y: 15 }}
         animate={{ opacity: 1, y: 0 }}
-        className="relative overflow-hidden p-6 rounded-3xl premium-card backdrop-blur-xl shadow-2xl shadow-amber-950/20"
+        className="relative overflow-hidden p-6 rounded-3xl bg-card border border-border backdrop-blur-xl shadow-2xl shadow-amber-950/20"
       >
         <div className="h-1 w-full bg-gradient-to-r from-amber-500 via-orange-500 to-purple-500 absolute top-0 left-0" />
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3.5">
-            <div className="p-3 bg-amber-500/10 text-amber-400 rounded-2xl border border-amber-500/20 shadow-inner shrink-0">
+            <div className="p-3 bg-amber-500/10 text-amber-600 dark:text-amber-400 rounded-2xl border border-amber-500/20 shadow-inner shrink-0">
               <TrendingUp className="h-6 w-6" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">
                   Targeted Career Growth
                 </span>
               </div>
-              <h2 className="text-xl sm:text-2xl font-bold text-white mt-1">
+              <h2 className="text-xl sm:text-2xl font-bold text-foreground mt-1">
                 Skill Upgrade & ATS Revision Roadmap
               </h2>
-              <p className="text-xs sm:text-sm text-slate-400 mt-0.5">
+              <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
                 Targeted skill gaps to learn directly in AuraCareer and tactical resume updates to maximize interview callbacks.
               </p>
             </div>
@@ -155,18 +155,18 @@ export const SkillImprovementPlan: React.FC = () => {
       {/* Grid: 2 Columns */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
         {/* Column 1: Skills to Improve */}
-        <div className="lg:col-span-6 rounded-3xl premium-card backdrop-blur-xl shadow-xl overflow-hidden flex flex-col">
-          <div className="p-6 border-b border-slate-800/80 flex items-center justify-between">
+        <div className="lg:col-span-6 rounded-3xl bg-card border border-border backdrop-blur-xl shadow-xl overflow-hidden flex flex-col">
+          <div className="p-6 border-b border-border flex items-center justify-between">
             <div className="flex items-center gap-2.5">
-              <div className="p-2 bg-purple-500/10 text-indigo-300 border border-indigo-500/20 rounded-xl">
+              <div className="p-2 bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20 rounded-xl">
                 <Target className="h-5 w-5" />
               </div>
               <div>
-                <h3 className="text-base font-bold text-white">Skills You Should Improve</h3>
-                <p className="text-xs text-slate-400">Master these missing keywords to unlock senior roles.</p>
+                <h3 className="text-base font-bold text-foreground">Skills You Should Improve</h3>
+                <p className="text-xs text-muted-foreground">Master these missing keywords to unlock senior roles.</p>
               </div>
             </div>
-            <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-purple-500/15 text-indigo-200 border border-indigo-500/30">
+            <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-purple-500/15 text-purple-700 dark:text-purple-300 border border-purple-500/30">
               {skillsToImprove.length} Skills
             </span>
           </div>
@@ -177,35 +177,35 @@ export const SkillImprovementPlan: React.FC = () => {
               return (
                 <div
                   key={idx}
-                  className="p-4 rounded-2xl bg-slate-950/60 border border-slate-800/90 hover:border-indigo-500/40 transition-all duration-200 flex flex-col justify-between gap-3 group"
+                  className="p-4 rounded-2xl bg-muted/50 border border-border hover:border-purple-500/40 transition-all duration-200 flex flex-col justify-between gap-3 group"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <div className="flex items-center gap-2">
-                        <h4 className="font-bold text-white text-base group-hover:text-indigo-200 transition-colors">
+                        <h4 className="font-bold text-foreground text-base group-hover:text-purple-300 transition-colors">
                           {item.skill}
                         </h4>
                         <span
                           className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
                             isHigh
-                              ? 'bg-red-500/20 text-red-300 border-red-500/30'
-                              : 'bg-amber-500/20 text-amber-300 border-amber-500/30'
+                              ? 'bg-red-500/20 text-red-700 dark:text-red-300 border-red-500/30'
+                              : 'bg-amber-500/20 text-amber-700 dark:text-amber-300 border-amber-500/30'
                           }`}
                         >
                           {item.priority} Priority
                         </span>
                       </div>
-                      <p className="text-xs text-slate-400 mt-1">{item.reason}</p>
+                      <p className="text-xs text-muted-foreground mt-1">{item.reason}</p>
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between pt-2 border-t border-slate-800/80">
-                    <span className="text-[11px] text-slate-400 font-medium">
-                      Category: <span className="text-slate-300">{item.category}</span>
+                  <div className="flex items-center justify-between pt-2 border-t border-border">
+                    <span className="text-[11px] text-muted-foreground font-medium">
+                      Category: <span className="text-muted-foreground">{item.category}</span>
                     </span>
                     <Link
                       href={`/classroom?topic=${encodeURIComponent(item.suggestedTopic)}`}
-                      className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1 rounded-xl bg-purple-500/10 text-indigo-200 border border-indigo-500/30 hover:bg-purple-500/20 hover:border-indigo-500/50 transition-all"
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1 rounded-xl bg-purple-500/10 text-purple-700 dark:text-purple-300 border border-purple-500/30 hover:bg-purple-500/20 hover:border-purple-500/50 transition-all"
                     >
                       <BookOpen className="h-3.5 w-3.5" />
                       <span>Learn in Classroom</span>
@@ -219,18 +219,18 @@ export const SkillImprovementPlan: React.FC = () => {
         </div>
 
         {/* Column 2: Resume Updates Needed */}
-        <div className="lg:col-span-6 rounded-3xl premium-card backdrop-blur-xl shadow-xl overflow-hidden flex flex-col">
-          <div className="p-6 border-b border-slate-800/80 flex items-center justify-between">
+        <div className="lg:col-span-6 rounded-3xl bg-card border border-border backdrop-blur-xl shadow-xl overflow-hidden flex flex-col">
+          <div className="p-6 border-b border-border flex items-center justify-between">
             <div className="flex items-center gap-2.5">
-              <div className="p-2 bg-amber-500/10 text-amber-400 border border-amber-500/20 rounded-xl">
+              <div className="p-2 bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 rounded-xl">
                 <Edit3 className="h-5 w-5" />
               </div>
               <div>
-                <h3 className="text-base font-bold text-white">What to Update in Your Resume</h3>
-                <p className="text-xs text-slate-400">Section fixes to pass automated ATS filters.</p>
+                <h3 className="text-base font-bold text-foreground">What to Update in Your Resume</h3>
+                <p className="text-xs text-muted-foreground">Section fixes to pass automated ATS filters.</p>
               </div>
             </div>
-            <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30">
+            <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">
               Action Items
             </span>
           </div>
@@ -239,18 +239,18 @@ export const SkillImprovementPlan: React.FC = () => {
             {resumeUpdates.map((item, idx) => (
               <div
                 key={idx}
-                className="p-4 rounded-2xl bg-slate-950/60 border border-slate-800/90 hover:border-amber-500/40 transition-all duration-200 space-y-2.5"
+                className="p-4 rounded-2xl bg-muted/50 border border-border hover:border-amber-500/40 transition-all duration-200 space-y-2.5"
               >
                 <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-mono uppercase tracking-wider font-bold px-2 py-0.5 rounded-md border border-slate-700 bg-slate-900 text-slate-300">
+                  <span className="text-[10px] font-mono uppercase tracking-wider font-bold px-2 py-0.5 rounded-md border border-border bg-card text-muted-foreground">
                     {item.section} Section
                   </span>
-                  <span className="text-[11px] text-amber-400 font-semibold flex items-center gap-1">
+                  <span className="text-[11px] text-amber-600 dark:text-amber-400 font-semibold flex items-center gap-1">
                     <AlertTriangle className="h-3 w-3" /> Critical Action
                   </span>
                 </div>
-                <h4 className="font-semibold text-sm text-white">{item.currentIssue}</h4>
-                <p className="text-xs text-slate-300 leading-relaxed bg-slate-900/80 p-3 rounded-xl border border-slate-800">
+                <h4 className="font-semibold text-sm text-foreground">{item.currentIssue}</h4>
+                <p className="text-xs text-muted-foreground leading-relaxed bg-card p-3 rounded-xl border border-border">
                   {item.actionRequired}
                 </p>
               </div>
@@ -260,17 +260,17 @@ export const SkillImprovementPlan: React.FC = () => {
       </div>
 
       {/* AI Resume Section Rewriter / Enhancer */}
-      <div className="relative rounded-3xl premium-card backdrop-blur-xl shadow-2xl shadow-indigo-950/20 overflow-hidden">
-        <div className="h-1 w-full bg-gradient-to-r from-indigo-400 via-violet-400 to-amber-300" />
+      <div className="relative rounded-3xl bg-card border border-border backdrop-blur-xl shadow-2xl shadow-indigo-950/20 overflow-hidden">
+        <div className="h-1 w-full bg-gradient-to-r from-purple-500 via-indigo-500 to-cyan-500" />
 
-        <div className="p-6 border-b border-slate-800/80">
+        <div className="p-6 border-b border-border">
           <div className="flex items-center gap-3.5">
-            <div className="p-2.5 bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 rounded-2xl">
+            <div className="p-2.5 bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20 rounded-2xl">
               <Sparkles className="h-6 w-6" />
             </div>
             <div>
-              <h3 className="text-lg sm:text-xl font-bold text-white">Instant AI Resume Section Rewriter</h3>
-              <p className="text-xs text-slate-400 mt-0.5">
+              <h3 className="text-lg sm:text-xl font-bold text-foreground">Instant AI Resume Section Rewriter</h3>
+              <p className="text-xs text-muted-foreground mt-0.5">
                 Paste any work bullet point, summary, or project snippet to get a high-impact, quantifiable rewrite optimized for ATS.
               </p>
             </div>
@@ -280,23 +280,23 @@ export const SkillImprovementPlan: React.FC = () => {
         <div className="p-6 space-y-5">
           <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
             <div className="md:col-span-4">
-              <label className="block text-xs font-semibold text-slate-300 mb-1.5 uppercase tracking-wider">
+              <label className="block text-xs font-semibold text-muted-foreground mb-1.5 uppercase tracking-wider">
                 Section Category
               </label>
               <select
                 value={selectedSection}
                 onChange={(e) => setSelectedSection(e.target.value)}
-                className="w-full bg-slate-950/70 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 cursor-pointer transition-all"
+                className="w-full bg-muted/50 border border-border rounded-xl px-3.5 py-2.5 text-sm text-foreground focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 cursor-pointer transition-all"
               >
-                <option value="Summary" className="bg-slate-900">Professional Summary</option>
-                <option value="Experience" className="bg-slate-900">Work Experience Bullet</option>
-                <option value="Skills" className="bg-slate-900">Technical Skills Matrix</option>
-                <option value="Projects" className="bg-slate-900">Project Description</option>
+                <option value="Summary" className="bg-card">Professional Summary</option>
+                <option value="Experience" className="bg-card">Work Experience Bullet</option>
+                <option value="Skills" className="bg-card">Technical Skills Matrix</option>
+                <option value="Projects" className="bg-card">Project Description</option>
               </select>
             </div>
 
             <div className="md:col-span-8">
-              <label className="block text-xs font-semibold text-slate-300 mb-1.5 uppercase tracking-wider">
+              <label className="block text-xs font-semibold text-muted-foreground mb-1.5 uppercase tracking-wider">
                 Paste Draft Text to Optimize
               </label>
               <textarea
@@ -304,7 +304,7 @@ export const SkillImprovementPlan: React.FC = () => {
                 onChange={(e) => setCustomInput(e.target.value)}
                 placeholder="e.g. Developed a web application with React and Node.js for managing online orders and increased speed..."
                 rows={3}
-                className="w-full bg-slate-950/70 border border-slate-800 rounded-xl p-3.5 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 resize-none transition-all"
+                className="w-full bg-muted/50 border border-border rounded-xl p-3.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 resize-none transition-all"
               />
             </div>
           </div>
@@ -313,7 +313,7 @@ export const SkillImprovementPlan: React.FC = () => {
             <button
               onClick={handleImproveContent}
               disabled={isImproving || !customInput.trim()}
-              className="px-6 py-2.5 rounded-xl font-bold text-sm bg-[linear-gradient(135deg,#fde68a,#f5c542_45%,#d99a1e)] hover:brightness-110 text-[#1a1203] font-semibold shadow-lg shadow-amber-500/25 flex items-center gap-2 transition-all cursor-pointer disabled:opacity-50"
+              className="px-6 py-2.5 rounded-xl font-bold text-sm bg-gradient-to-r from-purple-600 via-indigo-600 to-cyan-600 hover:from-purple-500 hover:to-cyan-500 text-white shadow-lg shadow-indigo-600/25 flex items-center gap-2 transition-all cursor-pointer disabled:opacity-50"
             >
               {isImproving ? (
                 <>
@@ -333,22 +333,22 @@ export const SkillImprovementPlan: React.FC = () => {
             <motion.div
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
-              className="p-5 rounded-2xl bg-slate-950/80 border border-emerald-500/40 space-y-3 shadow-lg shadow-emerald-950/10"
+              className="p-5 rounded-2xl bg-muted/50 border border-emerald-500/40 space-y-3 shadow-lg shadow-emerald-950/10"
             >
               <div className="flex items-center justify-between">
-                <span className="px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 flex items-center gap-1.5">
+                <span className="px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 flex items-center gap-1.5">
                   <Check className="h-3.5 w-3.5" />
                   AI Optimized Result
                 </span>
                 <button
                   onClick={handleCopy}
-                  className="text-xs px-3 py-1.5 rounded-xl border border-slate-700 bg-slate-800/80 hover:bg-slate-700 text-slate-200 flex items-center gap-1.5 transition-all cursor-pointer"
+                  className="text-xs px-3 py-1.5 rounded-xl border border-border bg-muted hover:bg-muted text-foreground flex items-center gap-1.5 transition-all cursor-pointer"
                 >
-                  {copied ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Edit3 className="h-3.5 w-3.5" />}
+                  {copied ? <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" /> : <Edit3 className="h-3.5 w-3.5" />}
                   <span>{copied ? 'Copied!' : 'Copy to Clipboard'}</span>
                 </button>
               </div>
-              <p className="text-sm text-slate-100 font-sans leading-relaxed whitespace-pre-wrap bg-slate-900/60 p-4 rounded-xl border border-slate-800">
+              <p className="text-sm text-foreground font-sans leading-relaxed whitespace-pre-wrap bg-card p-4 rounded-xl border border-border">
                 {improvedResult}
               </p>
             </motion.div>
