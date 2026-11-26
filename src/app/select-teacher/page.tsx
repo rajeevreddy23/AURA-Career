@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { cn } from '@/lib/utils';
 import { MOCK_COURSES, TEACHER_STYLES } from '@/lib/constants';
-import { AIProfessorAvatar } from '@/components/classroom/AIProfessorAvatar';
+import dynamic from 'next/dynamic';
 import { playAuraVoice, stopAllVoicePlayback } from '@/lib/ai/voice';
 import { getTeacher } from '@/lib/ai/teachers';
 import { TeacherPortrait } from '@/components/classroom/ReferenceTeacher';
@@ -16,6 +16,8 @@ import {
   GraduationCap, Sparkles, Brain, Heart, Zap, BookOpen,
   ChevronRight, ArrowLeft, Bot, Quote, Volume2
 } from 'lucide-react';
+
+const ExactTeacher3D = dynamic(() => import('@/components/classroom/ExactTeacher3D'), { ssr: false });
 
 export default function SelectTeacherPage() {
   const router = useRouter();
@@ -146,7 +148,7 @@ export default function SelectTeacherPage() {
               className="bg-accent/30 rounded-2xl p-6 mb-8 border border-border"
             >
               <div className="flex flex-col sm:flex-row items-center gap-6">
-                <div className="w-48 shrink-0"><AIProfessorAvatar size="md" teacherStyle={selectedStyle} state={previewSpeaking ? 'speaking' : 'idle'} showSpeechBubble={false} /></div>
+                <div className="h-72 w-48 shrink-0"><ExactTeacher3D key={selectedStyle} teacherStyle={selectedStyle} framing="half" gesture={previewSpeaking ? 'explain' : 'wave'} state={previewSpeaking ? 'speaking' : 'idle'} className="h-full w-full" /></div>
                 <div className="h-12 w-12 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
                   <Quote className="h-6 w-6 text-primary" />
                 </div>

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { logUserActivity } from '@/lib/utils/userData';
 import { motion } from 'framer-motion';
 import { Sparkles, Copy, Check, Download, RefreshCw, X, FileText, Send, Building2, MapPin } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
@@ -52,6 +53,7 @@ export const CoverLetterGenerator: React.FC<CoverLetterGeneratorProps> = ({
       const data = await res.json();
       if (data.success && data.coverLetter) {
         setCoverLetter(data.coverLetter);
+        logUserActivity({ type: 'cover-letter', title: `Cover letter: ${jobTitle}${company ? ` at ${company}` : ''}`, xp: 15 });
       } else {
         setError(data.error || 'Failed to generate cover letter');
       }

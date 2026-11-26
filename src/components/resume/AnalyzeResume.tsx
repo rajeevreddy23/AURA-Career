@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
+import { recordResumeScore } from '@/lib/utils/userData';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   UploadCloud, FileText, CheckCircle2, XCircle, AlertCircle,
@@ -182,6 +183,7 @@ export const AnalyzeResume: React.FC<AnalyzeResumeProps> = ({ onNavigateToJobs }
 
       if (data.success && data.analysis) {
         saveToCache(data.analysis);
+        recordResumeScore(Number(data.analysis.ats_score) || 0, targetRole || undefined);
       } else {
         setErrorMsg(data.error || 'Failed to analyze resume. Please try again.');
       }

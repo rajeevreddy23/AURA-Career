@@ -1,3 +1,4 @@
+@import url('https://fonts.googleapis.com/css2?family=Caveat:wght@500;600;700&display=swap');
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -286,3 +287,6 @@
     font-family: 'Inter Variable', system-ui, sans-serif;
   }
 }
+
+/* Smart-board handwriting */
+.font-hand { font-family: 'Caveat', 'Segoe Print', 'Bradley Hand', 'Comic Sans MS', cursive; letter-spacing: 0.01em; }

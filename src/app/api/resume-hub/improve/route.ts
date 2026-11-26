@@ -1,4 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { generateLLMText } from '@/lib/ai/llm';
+
+export const maxDuration = 60;
 
 const BACKEND_URL = process.env.NEXT_PUBLIC_BACKEND_URL || process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY || '';
@@ -63,29 +66,12 @@ Background: ${background || content}`;
     }
   }
 
-  const geminiKey = process.env.GEMINI_API_KEY || process.env.NEXT_PUBLIC_GEMINI_API_KEY;
-  if (geminiKey) {
-    try {
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${geminiKey}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{ role: 'user', parts: [{ text: prompt }] }],
-            generationConfig: { temperature: 0.7, maxOutputTokens: 1024 }
-          }),
-        }
-      );
-      if (res.ok) {
-        const data = await res.json();
-        const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
-        if (text) return text.trim();
-      }
-    } catch {
-      // fall through to local fallback
-    }
-  }
+  const text = await generateLLMText(
+    'You are an expert resume writer and ATS optimisation specialist. Return only the requested resume text.',
+    prompt,
+    { temperature: 0.6, maxTokens: 1200, deadlineAt: Date.now() + 30000 }
+  ).catch(() => null);
+  if (text) return text.replace(/^```\w*\n?|```$/g, '').trim();
 
   return buildLocalImprovement(section, content, mode, background);
 }

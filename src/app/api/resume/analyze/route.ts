@@ -1,4 +1,41 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { generateStructuredJSON } from '@/lib/ai/llm';
+
+export const maxDuration = 60;
+
+const num = (v: unknown, d = 0) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.max(0, Math.min(100, n)) : d; };
+const strArr = (v: unknown) => (Array.isArray(v) ? v.map(x => String(x)).filter(Boolean).slice(0, 25) : []);
+
+/** Ensures the model output always matches the shape the UI renders. */
+function normalizeAnalysis(a: any, text: string, role?: string, jd?: string) {
+  const fb = generateFallbackAnalysis(text, role, jd) as any;
+  const sb = a.score_breakdown || {};
+  const breakdown = {
+    format_structure: num(sb.format_structure, fb.score_breakdown.format_structure),
+    content_relevance: num(sb.content_relevance, fb.score_breakdown.content_relevance),
+    keyword_matching: num(sb.keyword_matching, fb.score_breakdown.keyword_matching),
+    skills: num(sb.skills, fb.score_breakdown.skills),
+    experience: num(sb.experience, fb.score_breakdown.experience),
+  };
+  const score = num(a.ats_score, Math.round(Object.values(breakdown).reduce((x, y) => x + y, 0) / 5));
+  return {
+    ...fb,
+    ...a,
+    ats_score: score,
+    ats_verdict: ['Excellent', 'Good', 'Needs Work'].includes(a.ats_verdict) ? a.ats_verdict : score >= 80 ? 'Excellent' : score >= 60 ? 'Good' : 'Needs Work',
+    takeaway: String(a.takeaway || fb.takeaway),
+    score_breakdown: breakdown,
+    matched_keywords: strArr(a.matched_keywords),
+    partially_matched_keywords: strArr(a.partially_matched_keywords),
+    missing_keywords: strArr(a.missing_keywords),
+    improvement_tips: Array.isArray(a.improvement_tips) && a.improvement_tips.length
+      ? a.improvement_tips.slice(0, 10).map((t: any) => ({ title: String(t?.title || 'Improve this section'), detail: String(t?.detail || ''), section: String(t?.section || 'Experience') }))
+      : fb.improvement_tips,
+    job_matches: Array.isArray(a.job_matches) && a.job_matches.length
+      ? a.job_matches.slice(0, 8).map((j: any) => ({ title: String(j?.title || 'Role'), company: String(j?.company || ''), location: String(j?.location || 'Remote'), match_pct: num(j?.match_pct, 70) }))
+      : fb.job_matches,
+  };
+}
 
 export async function POST(req: NextRequest) {
   try {
@@ -10,8 +47,6 @@ export async function POST(req: NextRequest) {
         { status: 400 }
       );
     }
-
-    const API_KEY = process.env.GEMINI_API_KEY || process.env.NEXT_PUBLIC_GEMINI_API_KEY;
 
     const prompt = `You are an expert ATS (Applicant Tracking System) parser and resume evaluation engine.
 Analyze the following resume against ATS standards and the provided job context.
@@ -56,37 +91,21 @@ Return ONLY a JSON object with this exact JSON structure (no markdown tags, no w
   ]
 }`;
 
-    if (API_KEY) {
-      try {
-        const res = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${API_KEY}`,
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              contents: [{ role: 'user', parts: [{ text: prompt }] }],
-              generationConfig: { temperature: 0.2, maxOutputTokens: 2548 }
-            }),
-          }
-        );
-
-        if (res.ok) {
-          const data = await res.json();
-          const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
-          const cleaned = rawText.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
-          if (cleaned) {
-            const analysis = JSON.parse(cleaned);
-            return NextResponse.json({ success: true, analysis });
-          }
-        }
-      } catch (err) {
-        console.error('Gemini API call error, falling back to heuristic evaluation:', err);
-      }
+    let source: 'ai' | 'heuristic' = 'heuristic';
+    const raw = await generateStructuredJSON<any>(
+      prompt,
+      'Analyze the resume now and return only the JSON object.',
+      () => null as any,
+      { temperature: 0.2, maxTokens: 4096, deadlineAt: Date.now() + 45000 }
+    ).catch(() => null);
+    if (raw && typeof raw === 'object' && raw.ats_score !== undefined) {
+      source = 'ai';
+      return NextResponse.json({ success: true, source, analysis: normalizeAnalysis(raw, resumeText, targetRole, targetJobDescription) });
     }
 
     // Heuristic Fallback Analysis if API key is not present or API call fails
     const fallbackAnalysis = generateFallbackAnalysis(resumeText, targetRole, targetJobDescription);
-    return NextResponse.json({ success: true, analysis: fallbackAnalysis });
+    return NextResponse.json({ success: true, source: 'heuristic', analysis: fallbackAnalysis });
 
   } catch (error: any) {
     return NextResponse.json({ error: error.message || 'Analysis failed' }, { status: 500 });

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { logUserActivity } from '@/lib/utils/userData';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Search, Briefcase, MapPin, Sparkles, Filter, ExternalLink,
@@ -122,6 +123,7 @@ export const LiveJobSearch: React.FC = () => {
       const data = await res.json();
       if (data.success && data.data) {
         setJobs(data.data.jobs || []);
+        logUserActivity({ type: 'jobs', title: `Searched jobs: ${roleInput}`, detail: `${(data.data.jobs || []).length} live matches`, xp: 5 });
         setSearchSummary(data.data.summary || '');
       } else {
         setErrorMsg(data.error || 'Failed to fetch live job listings.');

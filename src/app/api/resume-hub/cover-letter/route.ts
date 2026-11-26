@@ -1,4 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { generateLLMText } from '@/lib/ai/llm';
+
+export const maxDuration = 60;
 
 export async function POST(req: NextRequest) {
   try {
@@ -11,7 +14,6 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const apiKey = process.env.GEMINI_API_KEY || process.env.NEXT_PUBLIC_GEMINI_API_KEY;
 
     const prompt = `You are a world-class career strategist and expert executive resume/cover-letter writer.
 Write an outstanding, highly tailored, ATS-optimized cover letter for the following job opportunity.
@@ -42,30 +44,13 @@ Formatting & Content Requirements:
 
 Return ONLY the complete cover letter text with clean markdown formatting. No conversational meta-commentary before or after.`;
 
-    if (apiKey) {
-      try {
-        const res = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`,
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              contents: [{ role: 'user', parts: [{ text: prompt }] }],
-              generationConfig: { temperature: 0.7, maxOutputTokens: 2048 },
-            }),
-          }
-        );
-
-        if (res.ok) {
-          const data = await res.json();
-          const coverLetter = data.candidates?.[0]?.content?.parts?.[0]?.text;
-          if (coverLetter && coverLetter.trim()) {
-            return NextResponse.json({ success: true, coverLetter: coverLetter.trim() });
-          }
-        }
-      } catch (err) {
-        console.error('Gemini cover letter generation error:', err);
-      }
+    const coverLetter = await generateLLMText(
+      'You are an expert career coach who writes tailored, specific cover letters.',
+      prompt,
+      { temperature: 0.7, maxTokens: 2048, deadlineAt: Date.now() + 40000 }
+    ).catch(() => null);
+    if (coverLetter && coverLetter.trim()) {
+      return NextResponse.json({ success: true, coverLetter: coverLetter.trim(), source: 'ai' });
     }
 
     // Fallback template if Gemini API key is missing or call fails

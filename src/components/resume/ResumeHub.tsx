@@ -30,7 +30,7 @@ export const ResumeHub: React.FC = () => {
         transition={{ duration: 0.4 }}
         className="mb-8"
       >
-        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6 pb-6 border-b border-slate-800/80">
+        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6 pb-6 border-b border-border">
           <div className="space-y-3">
             {/* Pulsing Status Pill */}
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-purple-950/80 border border-purple-800/60 text-purple-300 shadow-sm shadow-purple-950/40">
@@ -42,11 +42,11 @@ export const ResumeHub: React.FC = () => {
               <span>AURA Career & Resume Intelligence</span>
             </div>
 
-            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-white">
+            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-foreground">
               Next-Gen <span className="bg-clip-text text-transparent bg-gradient-to-r from-purple-400 via-indigo-300 to-cyan-400">Career & Job Toolkit</span>
             </h1>
 
-            <p className="text-sm sm:text-base text-slate-300 max-w-2xl leading-relaxed">
+            <p className="text-sm sm:text-base text-muted-foreground max-w-2xl leading-relaxed">
               Multi-criteria ATS evaluation, real-time live job matching with compatibility scoring, personalized skill upgrade roadmaps, and instant AI cover letter generation.
             </p>
           </div>
@@ -151,7 +151,7 @@ export const ResumeHub: React.FC = () => {
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.15, duration: 0.4 }}
-        className="grid grid-cols-1 md:grid-cols-3 gap-5 mt-12 pt-8 border-t border-slate-800/80"
+        className="grid grid-cols-1 md:grid-cols-3 gap-5 mt-12 pt-8 border-t border-border"
       >
         <div className="relative group p-6 rounded-2xl bg-gradient-to-b from-slate-900/90 to-slate-950/90 border border-slate-800 hover:border-purple-500/40 transition-all duration-300 shadow-lg hover:shadow-purple-500/10">
           <div className="flex items-center justify-between mb-4">
