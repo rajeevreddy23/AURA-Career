@@ -271,10 +271,10 @@ export const AnalyzeResume: React.FC<AnalyzeResumeProps> = ({ onNavigateToJobs }
       {!analysis && (
         <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="space-y-6 max-w-4xl mx-auto">
           {/* Main Upload Card */}
-          <div className="relative group rounded-3xl bg-slate-900/90 border border-slate-800 shadow-2xl overflow-hidden backdrop-blur-xl p-6 sm:p-8">
+          <div className="relative group rounded-3xl premium-card shadow-2xl overflow-hidden backdrop-blur-xl p-6 sm:p-8">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-800/80 mb-6">
               <div className="flex items-center gap-3.5">
-                <div className="p-3 rounded-2xl bg-purple-500/10 text-purple-400 border border-purple-500/20 shadow-inner">
+                <div className="p-3 rounded-2xl bg-purple-500/10 text-indigo-300 border border-indigo-500/20 shadow-inner">
                   <Sparkles className="h-6 w-6" />
                 </div>
                 <div>
@@ -293,7 +293,7 @@ export const AnalyzeResume: React.FC<AnalyzeResumeProps> = ({ onNavigateToJobs }
               {/* PDF Dropzone */}
               <div>
                 <label className="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-2">
-                  Step 1 • Upload Resume (PDF) <span className="text-purple-400">*</span>
+                  Step 1 • Upload Resume (PDF) <span className="text-indigo-300">*</span>
                 </label>
                 <div
                   onDragOver={(e) => { e.preventDefault(); setIsDragOver(true); }}
@@ -302,10 +302,10 @@ export const AnalyzeResume: React.FC<AnalyzeResumeProps> = ({ onNavigateToJobs }
                   onClick={() => fileInputRef.current?.click()}
                   className={`relative border-2 border-dashed rounded-2xl p-8 sm:p-10 text-center cursor-pointer transition-all duration-300 ${
                     isDragOver
-                      ? 'border-purple-500 bg-purple-950/20 shadow-xl shadow-purple-950/40'
+                      ? 'border-indigo-500 bg-indigo-950/20 shadow-xl shadow-purple-950/40'
                       : selectedFile
                       ? 'border-emerald-500/60 bg-emerald-950/15 shadow-lg shadow-emerald-950/30'
-                      : 'border-slate-700/80 bg-slate-950/50 hover:border-purple-500/50 hover:bg-slate-900/80'
+                      : 'border-slate-700/80 bg-slate-950/50 hover:border-indigo-500/50 hover:bg-slate-900/80'
                   }`}
                 >
                   <input
@@ -331,12 +331,12 @@ export const AnalyzeResume: React.FC<AnalyzeResumeProps> = ({ onNavigateToJobs }
                     </div>
                   ) : (
                     <div className="flex flex-col items-center gap-3">
-                      <div className="p-4 bg-slate-800/80 rounded-2xl border border-slate-700/80 text-purple-400 shadow-inner group-hover:scale-105 transition-transform">
+                      <div className="p-4 bg-slate-800/80 rounded-2xl border border-slate-700/80 text-indigo-300 shadow-inner group-hover:scale-105 transition-transform">
                         <UploadCloud className="h-9 w-9" />
                       </div>
                       <div>
                         <p className="font-semibold text-slate-200 text-base sm:text-lg">
-                          Drag and drop your PDF resume here, or <span className="text-purple-400 underline font-bold">browse</span>
+                          Drag and drop your PDF resume here, or <span className="text-indigo-300 underline font-bold">browse</span>
                         </p>
                         <p className="text-xs text-slate-400 mt-1">Standard single or multi-page text-based PDF documents</p>
                       </div>
@@ -352,7 +352,7 @@ export const AnalyzeResume: React.FC<AnalyzeResumeProps> = ({ onNavigateToJobs }
                     <label className="block text-xs font-bold uppercase tracking-wider text-slate-300">
                       Step 2 • Target Role <span className="text-slate-500 font-normal lowercase">(optional)</span>
                     </label>
-                    <span className="text-[11px] text-purple-400 font-medium">Quick Presets</span>
+                    <span className="text-[11px] text-indigo-300 font-medium">Quick Presets</span>
                   </div>
 
                   {/* Preset Quick Chips */}
@@ -364,7 +364,7 @@ export const AnalyzeResume: React.FC<AnalyzeResumeProps> = ({ onNavigateToJobs }
                         onClick={() => setTargetRole(role)}
                         className={`px-2.5 py-1 text-xs rounded-lg border transition-colors ${
                           targetRole === role
-                            ? 'bg-purple-600/30 text-purple-200 border-purple-500/50 font-semibold shadow-sm'
+                            ? 'bg-purple-600/30 text-purple-200 border-indigo-500/50 font-semibold shadow-sm'
                             : 'bg-slate-800/60 text-slate-400 border-slate-700/60 hover:text-slate-200 hover:bg-slate-800'
                         }`}
                       >
@@ -378,7 +378,7 @@ export const AnalyzeResume: React.FC<AnalyzeResumeProps> = ({ onNavigateToJobs }
                     value={targetRole}
                     onChange={(e) => setTargetRole(e.target.value)}
                     placeholder="Or type a custom role (e.g. Senior Frontend Architect)..."
-                    className="w-full bg-slate-950/70 border border-slate-700/80 rounded-xl px-4 py-2.5 text-slate-100 placeholder-slate-500 focus:outline-none focus:border-purple-500 text-sm shadow-inner"
+                    className="w-full bg-slate-950/70 border border-slate-700/80 rounded-xl px-4 py-2.5 text-slate-100 placeholder-slate-500 focus:outline-none focus:border-amber-300/60 text-sm shadow-inner"
                   />
                 </div>
 
@@ -391,7 +391,7 @@ export const AnalyzeResume: React.FC<AnalyzeResumeProps> = ({ onNavigateToJobs }
                     onChange={(e) => setTargetJobDescription(e.target.value)}
                     placeholder="Paste job posting text here to perform exact ATS keyword gap matching..."
                     rows={3}
-                    className="w-full bg-slate-950/70 border border-slate-700/80 rounded-xl px-4 py-2.5 text-slate-100 placeholder-slate-500 focus:outline-none focus:border-purple-500 text-sm resize-none shadow-inner"
+                    className="w-full bg-slate-950/70 border border-slate-700/80 rounded-xl px-4 py-2.5 text-slate-100 placeholder-slate-500 focus:outline-none focus:border-amber-300/60 text-sm resize-none shadow-inner"
                   />
                 </div>
               </div>
@@ -402,7 +402,7 @@ export const AnalyzeResume: React.FC<AnalyzeResumeProps> = ({ onNavigateToJobs }
                   onClick={runAnalysis}
                   disabled={isAnalyzing || !selectedFile}
                   size="lg"
-                  className="w-full sm:w-auto px-8 py-6 rounded-xl font-bold text-sm sm:text-base bg-gradient-to-r from-purple-600 via-indigo-600 to-cyan-600 hover:opacity-95 shadow-xl shadow-purple-600/25 transition-all"
+                  className="w-full sm:w-auto px-8 py-6 rounded-xl font-bold text-sm sm:text-base bg-[linear-gradient(135deg,#fde68a,#f5c542_45%,#d99a1e)] text-[#1a1203] hover:brightness-110 shadow-xl shadow-amber-500/25 transition-all"
                 >
                   {isAnalyzing ? (
                     <div className="flex items-center gap-3">
@@ -428,17 +428,17 @@ export const AnalyzeResume: React.FC<AnalyzeResumeProps> = ({ onNavigateToJobs }
           <motion.div initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="bg-slate-900 border border-slate-800 p-8 rounded-3xl max-w-md w-full text-center space-y-6 shadow-2xl relative overflow-hidden">
             <div className="absolute -top-12 -left-12 w-32 h-32 bg-purple-500/20 blur-2xl rounded-full" />
             <div className="relative flex items-center justify-center w-20 h-20 mx-auto">
-              <div className="absolute inset-0 rounded-full border-4 border-purple-500/30 animate-ping" />
-              <div className="p-4 bg-purple-500/15 text-purple-400 rounded-2xl border border-purple-500/30 shadow-lg">
+              <div className="absolute inset-0 rounded-full border-4 border-indigo-500/30 animate-ping" />
+              <div className="p-4 bg-purple-500/15 text-indigo-300 rounded-2xl border border-indigo-500/30 shadow-lg">
                 <Sparkles className="h-10 w-10 animate-pulse" />
               </div>
             </div>
             <div>
               <h3 className="text-xl font-bold text-white mb-1.5">AI ATS Analysis In Progress</h3>
-              <p className="text-sm text-purple-400 font-medium animate-pulse">{loadingStep}</p>
+              <p className="text-sm text-indigo-300 font-medium animate-pulse">{loadingStep}</p>
             </div>
             <div className="w-full bg-slate-800 h-2 rounded-full overflow-hidden shadow-inner">
-              <div className="bg-gradient-to-r from-purple-500 via-indigo-500 to-cyan-500 h-full rounded-full animate-pulse w-3/4" />
+              <div className="bg-gradient-to-r from-indigo-400 via-violet-400 to-amber-300 h-full rounded-full animate-pulse w-3/4" />
             </div>
             <p className="text-xs text-slate-400">Deep AI multi-tier evaluation takes only 4 to 8 seconds.</p>
           </motion.div>
@@ -449,7 +449,7 @@ export const AnalyzeResume: React.FC<AnalyzeResumeProps> = ({ onNavigateToJobs }
       {analysis && !isAnalyzing && (
         <motion.div initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} className="space-y-8">
           {/* Header Bar */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-slate-900/90 border border-slate-800 rounded-3xl p-6 shadow-xl backdrop-blur-xl">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 premium-card rounded-3xl p-6 shadow-xl backdrop-blur-xl">
             <div>
               <div className="flex items-center gap-3 mb-1.5">
                 <h2 className="text-2xl font-extrabold text-white">ATS Evaluation Report</h2>
@@ -461,7 +461,7 @@ export const AnalyzeResume: React.FC<AnalyzeResumeProps> = ({ onNavigateToJobs }
             </div>
             <div className="flex items-center gap-3">
               {onNavigateToJobs && (
-                <Button onClick={onNavigateToJobs} className="gap-2 font-bold bg-gradient-to-r from-purple-600 to-indigo-600 hover:opacity-95 shadow-lg shadow-purple-600/25">
+                <Button onClick={onNavigateToJobs} className="gap-2 font-bold bg-[linear-gradient(135deg,#fde68a,#f5c542_45%,#d99a1e)] text-[#1a1203] hover:brightness-110 shadow-lg shadow-amber-500/25">
                   <Briefcase className="h-4 w-4" />
                   <span>Search Matching Jobs</span>
                 </Button>
@@ -476,10 +476,10 @@ export const AnalyzeResume: React.FC<AnalyzeResumeProps> = ({ onNavigateToJobs }
           {/* Section 1: ATS Score Card & Score Breakdown */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             {/* ATS Score Card */}
-            <div className="lg:col-span-5 rounded-3xl bg-slate-900/90 border border-slate-800 shadow-xl p-6 flex flex-col justify-between items-center text-center backdrop-blur-xl">
+            <div className="lg:col-span-5 rounded-3xl premium-card shadow-xl p-6 flex flex-col justify-between items-center text-center backdrop-blur-xl">
               <div className="w-full flex items-center justify-between pb-3 border-b border-slate-800/80">
                 <span className="text-sm font-bold text-slate-300">Composite ATS Score</span>
-                <Award className="h-5 w-5 text-purple-400" />
+                <Award className="h-5 w-5 text-indigo-300" />
               </div>
 
               <div className="py-4">
@@ -495,10 +495,10 @@ export const AnalyzeResume: React.FC<AnalyzeResumeProps> = ({ onNavigateToJobs }
             </div>
 
             {/* Score Breakdown (Horizontal Progress Bars) */}
-            <div className="lg:col-span-7 rounded-3xl bg-slate-900/90 border border-slate-800 shadow-xl p-6 backdrop-blur-xl">
+            <div className="lg:col-span-7 rounded-3xl premium-card shadow-xl p-6 backdrop-blur-xl">
               <div className="flex items-center justify-between pb-4 border-b border-slate-800/80 mb-5">
                 <h3 className="text-base font-bold text-white flex items-center gap-2">
-                  <TrendingUp className="h-4 w-4 text-purple-400" />
+                  <TrendingUp className="h-4 w-4 text-indigo-300" />
                   <span>Category Breakdown Metrics</span>
                 </h3>
                 <span className="text-xs font-mono text-slate-400">Target: 80+ for Top Tier</span>
@@ -515,7 +515,7 @@ export const AnalyzeResume: React.FC<AnalyzeResumeProps> = ({ onNavigateToJobs }
                   <div key={item.label} className="space-y-1.5">
                     <div className="flex items-center justify-between text-xs font-semibold">
                       <span className="flex items-center gap-2 text-slate-300">
-                        <item.icon className="h-3.5 w-3.5 text-purple-400" />
+                        <item.icon className="h-3.5 w-3.5 text-indigo-300" />
                         {item.label}
                       </span>
                       <span className="font-mono text-slate-200">{item.value}%</span>
@@ -538,7 +538,7 @@ export const AnalyzeResume: React.FC<AnalyzeResumeProps> = ({ onNavigateToJobs }
 
           {/* Section 2: 4 Summary Stat Cards */}
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            <div className="rounded-2xl bg-slate-900/90 border border-slate-800 p-4 flex items-center gap-3.5 shadow-lg">
+            <div className="rounded-2xl premium-card p-4 flex items-center gap-3.5 shadow-lg">
               <div className="p-3 bg-emerald-500/15 text-emerald-400 rounded-xl border border-emerald-500/20">
                 <CheckCircle2 className="h-5 w-5" />
               </div>
@@ -548,7 +548,7 @@ export const AnalyzeResume: React.FC<AnalyzeResumeProps> = ({ onNavigateToJobs }
               </div>
             </div>
 
-            <div className="rounded-2xl bg-slate-900/90 border border-slate-800 p-4 flex items-center gap-3.5 shadow-lg">
+            <div className="rounded-2xl premium-card p-4 flex items-center gap-3.5 shadow-lg">
               <div className="p-3 bg-red-500/15 text-red-400 rounded-xl border border-red-500/20">
                 <XCircle className="h-5 w-5" />
               </div>
@@ -558,7 +558,7 @@ export const AnalyzeResume: React.FC<AnalyzeResumeProps> = ({ onNavigateToJobs }
               </div>
             </div>
 
-            <div className="rounded-2xl bg-slate-900/90 border border-slate-800 p-4 flex items-center gap-3.5 shadow-lg">
+            <div className="rounded-2xl premium-card p-4 flex items-center gap-3.5 shadow-lg">
               <div className="p-3 bg-amber-500/15 text-amber-400 rounded-xl border border-amber-500/20">
                 <Sparkles className="h-5 w-5" />
               </div>
@@ -568,7 +568,7 @@ export const AnalyzeResume: React.FC<AnalyzeResumeProps> = ({ onNavigateToJobs }
               </div>
             </div>
 
-            <div className="rounded-2xl bg-slate-900/90 border border-slate-800 p-4 flex items-center gap-3.5 shadow-lg">
+            <div className="rounded-2xl premium-card p-4 flex items-center gap-3.5 shadow-lg">
               <div className="p-3 bg-cyan-500/15 text-cyan-400 rounded-xl border border-cyan-500/20">
                 <Briefcase className="h-5 w-5" />
               </div>
@@ -580,7 +580,7 @@ export const AnalyzeResume: React.FC<AnalyzeResumeProps> = ({ onNavigateToJobs }
           </div>
 
           {/* Section 3: Keyword Match Panel with Filter Tabs */}
-          <div className="rounded-3xl bg-slate-900/90 border border-slate-800 shadow-xl p-6 backdrop-blur-xl space-y-4">
+          <div className="rounded-3xl premium-card shadow-xl p-6 backdrop-blur-xl space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-3 border-b border-slate-800/80">
               <div>
                 <h3 className="text-base font-bold text-white">Keyword Match Analysis</h3>
@@ -655,7 +655,7 @@ export const AnalyzeResume: React.FC<AnalyzeResumeProps> = ({ onNavigateToJobs }
           </div>
 
           {/* Section 4: Improvement Suggestions Panel */}
-          <div className="rounded-3xl bg-slate-900/90 border border-slate-800 shadow-xl p-6 backdrop-blur-xl space-y-4">
+          <div className="rounded-3xl premium-card shadow-xl p-6 backdrop-blur-xl space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-slate-800/80">
               <h3 className="text-base font-bold text-white flex items-center gap-2">
                 <Sparkles className="h-4 w-4 text-amber-400" />
@@ -687,7 +687,7 @@ export const AnalyzeResume: React.FC<AnalyzeResumeProps> = ({ onNavigateToJobs }
           </div>
 
           {/* Section 5: Top Job Recommendations */}
-          <div className="rounded-3xl bg-slate-900/90 border border-slate-800 shadow-xl p-6 backdrop-blur-xl space-y-4">
+          <div className="rounded-3xl premium-card shadow-xl p-6 backdrop-blur-xl space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-slate-800/80">
               <h3 className="text-base font-bold text-white flex items-center gap-2">
                 <Briefcase className="h-4 w-4 text-cyan-400" />
@@ -696,7 +696,7 @@ export const AnalyzeResume: React.FC<AnalyzeResumeProps> = ({ onNavigateToJobs }
               {onNavigateToJobs && (
                 <button
                   onClick={onNavigateToJobs}
-                  className="text-xs text-purple-400 hover:text-purple-300 font-semibold flex items-center gap-1"
+                  className="text-xs text-indigo-300 hover:text-indigo-200 font-semibold flex items-center gap-1"
                 >
                   <span>View All In Job Matcher</span>
                   <ChevronRight className="h-3.5 w-3.5" />
@@ -709,7 +709,7 @@ export const AnalyzeResume: React.FC<AnalyzeResumeProps> = ({ onNavigateToJobs }
                 <div key={idx} className="min-w-[270px] max-w-[290px] p-4 rounded-2xl bg-slate-950/70 border border-slate-800/90 space-y-3 shrink-0 flex flex-col justify-between hover:border-cyan-500/40 transition-colors">
                   <div>
                     <div className="flex items-center justify-between mb-2">
-                      <div className="w-9 h-9 rounded-xl bg-purple-500/10 border border-purple-500/20 flex items-center justify-center font-bold text-purple-400 text-sm">
+                      <div className="w-9 h-9 rounded-xl bg-purple-500/10 border border-indigo-500/20 flex items-center justify-center font-bold text-indigo-300 text-sm">
                         {job.company.substring(0, 2).toUpperCase()}
                       </div>
                       <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">

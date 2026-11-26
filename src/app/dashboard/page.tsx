@@ -7,8 +7,8 @@ import { useRouter } from 'next/navigation';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, ReferenceLine, Cell } from 'recharts';
 import { Navbar } from '@/components/layout/Navbar';
 import { Footer } from '@/components/layout/Footer';
+import { PremiumShell } from '@/components/layout/PremiumShell';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
-import { Progress } from '@/components/ui/Progress';
 import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/Button';
 import { useAuth } from '@/contexts/AuthContext';
@@ -127,10 +127,10 @@ export default function DashboardPage() {
   const recommendations = MOCK_COURSES.filter(c => !enrolledIds.has(c.id)).slice(0, 3);
 
   const statCards = [
-    { icon: Clock, label: 'Study time', value: fmtMinutes(Math.round(stats.studyHours * 60)), sub: `${fmtMinutes(todayMinutes)} today`, color: 'bg-purple-500/10 text-purple-500' },
-    { icon: Flame, label: 'Day streak', value: `${stats.dailyStreak}`, sub: stats.dailyStreak ? 'Keep it going!' : 'Study today to start', color: 'bg-orange-500/10 text-orange-500' },
-    { icon: Zap, label: `Level ${stats.level}`, value: `${stats.xpPoints.toLocaleString()} XP`, sub: `${1000 - (stats.xpPoints - levelFloor)} XP to level ${stats.level + 1}`, color: 'bg-primary/10 text-primary' },
-    { icon: Trophy, label: 'Courses', value: `${stats.completedCount}/${stats.enrolledCount}`, sub: `${ledger?.lessonsCompleted || 0} lessons completed`, color: 'bg-green-500/10 text-green-500' },
+    { icon: Clock, label: 'Study time', value: fmtMinutes(Math.round(stats.studyHours * 60)), sub: `${fmtMinutes(todayMinutes)} today`, color: 'from-violet-500 to-indigo-500' },
+    { icon: Flame, label: 'Day streak', value: `${stats.dailyStreak} ${stats.dailyStreak === 1 ? 'day' : 'days'}`, sub: stats.dailyStreak ? 'Keep it going!' : 'Study today to start', color: 'from-amber-400 to-orange-500' },
+    { icon: Zap, label: `Level ${stats.level}`, value: `${stats.xpPoints.toLocaleString()} XP`, sub: `${1000 - (stats.xpPoints - levelFloor)} XP to level ${stats.level + 1}`, color: 'from-fuchsia-500 to-violet-500' },
+    { icon: Trophy, label: 'Courses', value: `${stats.completedCount}/${stats.enrolledCount}`, sub: `${ledger?.lessonsCompleted || 0} lessons completed`, color: 'from-emerald-400 to-teal-500' },
   ];
 
   const quickActions = [
@@ -145,7 +145,7 @@ export default function DashboardPage() {
   ];
 
   return (
-    <main className="min-h-screen">
+    <PremiumShell>
       <Navbar />
       <div className="pt-20 pb-10">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
@@ -154,18 +154,19 @@ export default function DashboardPage() {
             <div className="flex items-center gap-4">
               <Avatar src={profile?.photoURL} fallback={name} size="xl" />
               <div>
-                <h1 className="text-2xl font-bold lg:text-3xl">Welcome back, {name}</h1>
-                <p className="text-muted-foreground">
+                <p className="premium-eyebrow mb-1">{new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+                <h1 className="text-3xl font-semibold tracking-tight lg:text-4xl"><span className="text-silk">Welcome back, </span><span className="text-gold">{name}</span></h1>
+                <p className="mt-1 text-sm text-muted-foreground">
                   {todayMinutes >= goal ? `Daily goal reached — ${fmtMinutes(todayMinutes)} studied today 🎉` : `${fmtMinutes(Math.max(0, goal - todayMinutes))} left to hit today's ${goal}-minute goal.`}
                 </p>
               </div>
             </div>
-            <div className="w-full max-w-sm rounded-2xl border border-border bg-card p-4">
-              <div className="mb-2 flex items-center justify-between text-sm">
-                <span className="flex items-center gap-1.5 font-semibold"><Zap className="h-4 w-4 text-primary" />Level {stats.level}</span>
-                <span className="text-muted-foreground">{stats.xpPoints.toLocaleString()} XP</span>
+            <div className="premium-card premium-card-glow w-full max-w-sm p-5">
+              <div className="mb-3 flex items-center justify-between text-sm">
+                <span className="flex items-center gap-2 font-semibold"><span className="grid h-7 w-7 place-items-center rounded-lg bg-gold text-[#1a1203]"><Zap className="h-4 w-4" /></span><span className="text-gold text-base">Level {stats.level}</span></span>
+                <span className="font-medium text-slate-300">{stats.xpPoints.toLocaleString()} XP</span>
               </div>
-              <Progress value={levelPct} className="h-2" />
+              <div className="h-2 overflow-hidden rounded-full bg-white/[0.06]"><div className="h-full rounded-full bg-gold transition-all duration-700" style={{ width: `${levelPct}%` }} /></div>
               <p className="mt-1.5 text-xs text-muted-foreground">Earn XP by studying, finishing lessons, asking questions, quizzes and resume work.</p>
             </div>
           </motion.div>
@@ -174,14 +175,14 @@ export default function DashboardPage() {
           <div className="mb-8 grid grid-cols-2 gap-4 lg:grid-cols-4">
             {statCards.map((s, i) => (
               <motion.div key={s.label} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.06 }}>
-                <Card>
-                  <CardContent className="flex items-center gap-4 py-4">
-                    <div className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl ${s.color}`}><s.icon className="h-6 w-6" /></div>
-                    <div className="min-w-0">
-                      <p className="truncate text-2xl font-bold">{ready ? s.value : '—'}</p>
-                      <p className="text-xs font-medium">{s.label}</p>
-                      <p className="truncate text-[11px] text-muted-foreground">{s.sub}</p>
+                <Card className="premium-card">
+                  <CardContent className="py-5">
+                    <div className="flex items-center justify-between">
+                      <p className="text-xs font-medium uppercase tracking-[0.14em] text-muted-foreground">{s.label}</p>
+                      <div className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br ${s.color} text-white shadow-lg shadow-black/40`}><s.icon className="h-4.5 w-4.5 h-[18px] w-[18px]" /></div>
                     </div>
+                    <p className="mt-3 truncate text-[28px] font-semibold leading-none tracking-tight text-silk">{ready ? s.value : '—'}</p>
+                    <p className="mt-2 truncate text-xs text-muted-foreground">{s.sub}</p>
                   </CardContent>
                 </Card>
               </motion.div>
@@ -191,9 +192,9 @@ export default function DashboardPage() {
           <div className="grid gap-8 lg:grid-cols-3">
             <div className="space-y-6 lg:col-span-2">
               {/* Continue learning */}
-              <Card>
+              <Card className="premium-card">
                 <CardHeader className="flex flex-row items-center justify-between">
-                  <CardTitle>Continue learning</CardTitle>
+                  <CardTitle className="text-base font-semibold tracking-tight">Continue learning</CardTitle>
                   <Link href="/courses"><Button variant="ghost" size="sm" rightIcon={<ArrowRight className="h-3 w-3" />}>All courses</Button></Link>
                 </CardHeader>
                 <CardContent className="space-y-3">
@@ -206,24 +207,24 @@ export default function DashboardPage() {
                       </div>
                       <div className="flex flex-wrap justify-center gap-2">
                         {MOCK_COURSES.slice(0, 3).map(c => (
-                          <button key={c.id} onClick={() => enroll(c)} className="flex items-center gap-1.5 rounded-xl border border-primary/30 bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary hover:bg-primary/20"><Plus className="h-3.5 w-3.5" />{c.title}</button>
+                          <button key={c.id} onClick={() => enroll(c)} className="flex items-center gap-1.5 rounded-xl border border-amber-300/30 bg-amber-300/10 px-3 py-1.5 text-xs font-semibold text-amber-200 hover:bg-amber-300/20"><Plus className="h-3.5 w-3.5" />{c.title}</button>
                         ))}
                       </div>
                     </div>
                   ) : continueList.map(({ e, title, moduleTitle, lessonTitle }, i) => (
                     <motion.div key={e.courseId} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.05 }}
-                      className="group flex flex-col gap-3 rounded-xl border border-border p-4 transition-colors hover:border-primary/40 sm:flex-row sm:items-center">
-                      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary/20 to-purple-500/20"><BookOpen className="h-6 w-6 text-primary" /></div>
+                      className="group flex flex-col gap-3 rounded-2xl border border-white/[0.06] bg-white/[0.02] p-4 transition hover:border-amber-300/30 hover:bg-white/[0.04] sm:flex-row sm:items-center">
+                      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-500/25 to-fuchsia-500/20 ring-1 ring-white/10"><BookOpen className="h-5 w-5 text-indigo-200" /></div>
                       <div className="min-w-0 flex-1">
-                        <h4 className="truncate font-semibold group-hover:text-primary">{title}</h4>
+                        <h4 className="truncate font-semibold tracking-tight group-hover:text-amber-200">{title}</h4>
                         <p className="truncate text-xs text-muted-foreground">{e.progress >= 100 ? 'Completed' : `Next: ${lessonTitle || moduleTitle || 'First lesson'}`}</p>
                         <div className="mt-2 flex items-center gap-2">
-                          <Progress value={e.progress} className="h-2 flex-1" />
+                          <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/[0.06]"><div className="h-full rounded-full bg-gradient-to-r from-indigo-400 via-violet-400 to-amber-300" style={{ width: `${e.progress}%` }} /></div>
                           <span className="text-xs font-medium">{e.progress}%</span>
                         </div>
                         <p className="mt-1 text-[11px] text-muted-foreground">{e.level?.toUpperCase()} · last studied {e.lastActive ? timeAgo(e.lastActive) : 'not yet'}</p>
                       </div>
-                      <Button size="sm" className="shrink-0" onClick={() => router.push(`/classroom?courseId=${e.courseId}&level=${e.level}&teacher=${teacherId}`)}>
+                      <Button size="sm" className="shrink-0 rounded-xl bg-gold font-semibold text-[#1a1203] hover:brightness-110" onClick={() => router.push(`/classroom?courseId=${e.courseId}&level=${e.level}&teacher=${teacherId}`)}>
                         <Play className="mr-2 h-4 w-4" />{e.progress >= 100 ? 'Review' : e.progress > 0 ? 'Resume class' : 'Start class'}
                       </Button>
                     </motion.div>
@@ -232,15 +233,15 @@ export default function DashboardPage() {
               </Card>
 
               {/* Weekly study chart */}
-              <Card>
+              <Card className="premium-card">
                 <CardHeader className="flex flex-row items-center justify-between">
                   <div>
-                    <CardTitle>This week</CardTitle>
+                    <CardTitle className="text-base font-semibold tracking-tight">This week</CardTitle>
                     <p className="mt-1 text-xs text-muted-foreground">{fmtMinutes(weekTotal)} studied in the last 7 days · goal {goal} min/day</p>
                   </div>
                   <div className="flex gap-1" role="group" aria-label="Daily goal">
                     {GOALS.map(g => (
-                      <button key={g} onClick={() => setDailyGoal(g)} aria-pressed={goal === g} className={`rounded-lg px-2 py-1 text-[11px] font-medium ${goal === g ? 'bg-primary text-primary-foreground' : 'bg-accent text-muted-foreground hover:text-foreground'}`}>{g}m</button>
+                      <button key={g} onClick={() => setDailyGoal(g)} aria-pressed={goal === g} className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${goal === g ? 'bg-gold text-[#1a1203]' : 'bg-white/[0.05] text-muted-foreground hover:text-foreground'}`}>{g}m</button>
                     ))}
                   </div>
                 </CardHeader>
@@ -248,12 +249,16 @@ export default function DashboardPage() {
                   <div className="h-48">
                     <ResponsiveContainer width="100%" height="100%">
                       <BarChart data={week} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
-                        <XAxis dataKey="label" tickLine={false} axisLine={false} fontSize={12} />
-                        <YAxis tickLine={false} axisLine={false} fontSize={11} allowDecimals={false} />
-                        <Tooltip cursor={{ fill: 'rgba(127,127,127,0.08)' }} formatter={(v: number) => [`${v} min`, 'Studied']} contentStyle={{ borderRadius: 12, fontSize: 12 }} />
-                        <ReferenceLine y={goal} stroke="#f59e0b" strokeDasharray="4 4" />
-                        <Bar dataKey="minutes" radius={[6, 6, 0, 0]} maxBarSize={36}>
-                          {week.map(d => <Cell key={d.day} fill={d.minutes >= goal ? '#10b981' : d.day === dayKey() ? 'hsl(var(--primary))' : '#818cf8'} />)}
+                        <defs>
+                          <linearGradient id="barViolet" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#a5b4fc" /><stop offset="100%" stopColor="#6366f1" stopOpacity={0.55} /></linearGradient>
+                          <linearGradient id="barGold" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#fde68a" /><stop offset="100%" stopColor="#d99a1e" stopOpacity={0.7} /></linearGradient>
+                        </defs>
+                        <XAxis dataKey="label" tickLine={false} axisLine={false} fontSize={12} tick={{ fill: '#8b90a8' }} />
+                        <YAxis tickLine={false} axisLine={false} fontSize={11} allowDecimals={false} tick={{ fill: '#5d6178' }} />
+                        <Tooltip cursor={{ fill: 'rgba(255,255,255,0.04)' }} formatter={(v: number) => [`${v} min`, 'Studied']} contentStyle={{ borderRadius: 12, fontSize: 12, background: '#0d0f1a', border: '1px solid rgba(255,255,255,0.08)', color: '#e5e7f0' }} />
+                        <ReferenceLine y={goal} stroke="#f5c542" strokeOpacity={0.6} strokeDasharray="4 4" />
+                        <Bar dataKey="minutes" radius={[8, 8, 2, 2]} maxBarSize={34}>
+                          {week.map(d => <Cell key={d.day} fill={d.minutes >= goal ? 'url(#barGold)' : 'url(#barViolet)'} fillOpacity={d.day === dayKey() || d.minutes >= goal ? 1 : 0.7} />)}
                         </Bar>
                       </BarChart>
                     </ResponsiveContainer>
@@ -264,8 +269,8 @@ export default function DashboardPage() {
 
               {/* Teacher + recommendations */}
               <div className="grid gap-6 md:grid-cols-2">
-                <Card>
-                  <CardHeader><CardTitle>Your AI teacher</CardTitle></CardHeader>
+                <Card className="premium-card">
+                  <CardHeader><CardTitle className="text-base font-semibold tracking-tight">Your AI teacher</CardTitle></CardHeader>
                   <CardContent className="flex items-center gap-4">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={`/teachers/exact/${teacher.id}-face.webp`} alt={teacher.name} className="h-16 w-16 rounded-full object-cover ring-2" style={{ ['--tw-ring-color' as any]: teacher.color, background: `${teacher.color}22` }} />
@@ -279,13 +284,13 @@ export default function DashboardPage() {
                     </div>
                   </CardContent>
                 </Card>
-                <Card>
-                  <CardHeader><CardTitle className="flex items-center gap-2"><Sparkles className="h-4 w-4 text-primary" />Recommended</CardTitle></CardHeader>
+                <Card className="premium-card">
+                  <CardHeader><CardTitle className="flex items-center gap-2 text-base font-semibold tracking-tight"><Sparkles className="h-4 w-4 text-primary" />Recommended</CardTitle></CardHeader>
                   <CardContent className="space-y-2">
                     {recommendations.map(r => (
-                      <div key={r.id} className="flex items-center justify-between gap-2 rounded-xl bg-accent/50 px-3 py-2">
+                      <div key={r.id} className="flex items-center justify-between gap-2 rounded-2xl border border-white/[0.05] bg-white/[0.025] px-3 py-2.5">
                         <div className="min-w-0"><p className="truncate text-sm font-medium">{r.title}</p><p className="text-[11px] text-muted-foreground">{r.category} · {r.level}</p></div>
-                        <Button size="sm" variant="secondary" onClick={() => enroll(r)}>Enroll</Button>
+                        <Button size="sm" variant="secondary" onClick={() => enroll(r)} className="rounded-xl border border-amber-300/30 bg-transparent text-amber-200 hover:bg-amber-300/10">Enroll</Button>
                       </div>
                     ))}
                   </CardContent>
@@ -296,16 +301,17 @@ export default function DashboardPage() {
             {/* Sidebar */}
             <div className="space-y-6">
               {/* Daily goal ring */}
-              <Card>
-                <CardHeader><CardTitle className="flex items-center gap-2"><Target className="h-4 w-4 text-amber-500" />Today&apos;s goal</CardTitle></CardHeader>
+              <Card className="premium-card">
+                <CardHeader><CardTitle className="flex items-center gap-2 text-base font-semibold tracking-tight"><Target className="h-4 w-4 text-amber-500" />Today&apos;s goal</CardTitle></CardHeader>
                 <CardContent className="flex items-center gap-5">
                   <svg viewBox="0 0 80 80" className="h-24 w-24 -rotate-90" aria-hidden>
-                    <circle cx="40" cy="40" r="34" fill="none" strokeWidth="8" className="stroke-muted" />
-                    <circle cx="40" cy="40" r="34" fill="none" strokeWidth="8" strokeLinecap="round" stroke={goalPct >= 100 ? '#10b981' : '#f59e0b'}
+                    <defs><linearGradient id="ringGold" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stopColor="#fde68a" /><stop offset="100%" stopColor="#d99a1e" /></linearGradient></defs>
+                    <circle cx="40" cy="40" r="34" fill="none" strokeWidth="7" stroke="rgba(255,255,255,0.06)" />
+                    <circle cx="40" cy="40" r="34" fill="none" strokeWidth="7" strokeLinecap="round" stroke={goalPct >= 100 ? '#34d399' : 'url(#ringGold)'}
                       strokeDasharray={2 * Math.PI * 34} strokeDashoffset={2 * Math.PI * 34 * (1 - goalPct / 100)} style={{ transition: 'stroke-dashoffset .6s' }} />
                   </svg>
                   <div>
-                    <p className="text-2xl font-bold">{todayMinutes}<span className="text-sm font-normal text-muted-foreground"> / {goal} min</span></p>
+                    <p className="text-3xl font-semibold tracking-tight text-silk">{todayMinutes}<span className="text-sm font-normal text-muted-foreground"> / {goal} min</span></p>
                     <p className="text-xs text-muted-foreground">{goalPct >= 100 ? 'Goal complete!' : `${goalPct}% done`}</p>
                     <Link href={continueList[0] ? `/classroom?courseId=${continueList[0].e.courseId}&teacher=${teacherId}` : '/select-teacher'} className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline">Study now <ArrowRight className="h-3 w-3" /></Link>
                   </div>
@@ -313,27 +319,27 @@ export default function DashboardPage() {
               </Card>
 
               {/* Resume score */}
-              <Card>
-                <CardHeader><CardTitle className="flex items-center gap-2"><FileText className="h-4 w-4 text-pink-500" />Resume ATS score</CardTitle></CardHeader>
+              <Card className="premium-card">
+                <CardHeader><CardTitle className="flex items-center gap-2 text-base font-semibold tracking-tight"><FileText className="h-4 w-4 text-amber-300" />Resume ATS score</CardTitle></CardHeader>
                 <CardContent>
                   {ledger?.resume ? (
                     <div>
                       <div className="flex items-end gap-2">
-                        <span className={`text-4xl font-extrabold ${ledger.resume.score >= 80 ? 'text-emerald-500' : ledger.resume.score >= 60 ? 'text-sky-500' : 'text-amber-500'}`}>{ledger.resume.score}</span>
+                        <span className="text-5xl font-semibold tracking-tight text-gold">{ledger.resume.score}</span>
                         <span className="mb-1 text-sm text-muted-foreground">/ 100</span>
                         {ledger.resume.history.length > 1 && (() => {
                           const h = ledger.resume!.history; const diff = h[h.length - 1].score - h[h.length - 2].score;
                           return <span className={`mb-1 ml-auto text-xs font-semibold ${diff >= 0 ? 'text-emerald-500' : 'text-rose-500'}`}>{diff >= 0 ? '▲' : '▼'} {Math.abs(diff)} vs last</span>;
                         })()}
                       </div>
-                      <Progress value={ledger.resume.score} className="mt-2 h-2" />
+                      <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/[0.06]"><div className="h-full rounded-full bg-gradient-to-r from-rose-400 via-amber-300 to-emerald-400" style={{ width: `${ledger.resume.score}%` }} /></div>
                       <p className="mt-2 text-xs text-muted-foreground">Analyzed {timeAgo(ledger.resume.at)}{ledger.resume.label ? ` for ${ledger.resume.label}` : ''}</p>
                       <Link href="/resume-hub" className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline">Improve it in Resume Hub <ArrowRight className="h-3 w-3" /></Link>
                     </div>
                   ) : (
                     <div className="text-center">
                       <p className="text-sm text-muted-foreground">Upload your resume to get an ATS score, missing keywords and live job matches.</p>
-                      <Link href="/resume-hub"><Button size="sm" className="mt-3">Analyze my resume</Button></Link>
+                      <Link href="/resume-hub"><Button size="sm" className="mt-3 rounded-xl bg-gold font-semibold text-[#1a1203] hover:brightness-110">Analyze my resume</Button></Link>
                     </div>
                   )}
                 </CardContent>
@@ -341,21 +347,21 @@ export default function DashboardPage() {
 
               {/* Quiz + certificates */}
               <div className="grid grid-cols-2 gap-4">
-                <Card><CardContent className="py-4">
+                <Card className="premium-card"><CardContent className="py-4">
                   <Brain className="h-5 w-5 text-violet-500" />
-                  <p className="mt-2 text-2xl font-bold">{quizAvg === null ? '—' : `${quizAvg}%`}</p>
+                  <p className="mt-3 text-3xl font-semibold tracking-tight text-silk">{quizAvg === null ? '—' : `${quizAvg}%`}</p>
                   <p className="text-[11px] text-muted-foreground">Quiz average · {ledger?.quizzes.length || 0} taken</p>
                 </CardContent></Card>
-                <Link href="/certificates"><Card className="h-full hover:border-primary/40"><CardContent className="py-4">
+                <Link href="/certificates"><Card className="premium-card h-full transition hover:-translate-y-0.5"><CardContent className="py-4">
                   <Award className="h-5 w-5 text-amber-500" />
-                  <p className="mt-2 text-2xl font-bold">{certs.length}</p>
+                  <p className="mt-3 text-3xl font-semibold tracking-tight text-silk">{certs.length}</p>
                   <p className="text-[11px] text-muted-foreground">Certificates earned</p>
                 </CardContent></Card></Link>
               </div>
 
               {/* Activity */}
-              <Card>
-                <CardHeader><CardTitle>Recent activity</CardTitle></CardHeader>
+              <Card className="premium-card">
+                <CardHeader><CardTitle className="text-base font-semibold tracking-tight">Recent activity</CardTitle></CardHeader>
                 <CardContent className="space-y-3">
                   {(ledger?.log || []).slice(0, 8).map((a: ActivityEntry) => {
                     const meta = ACTIVITY_ICON[a.type] || ACTIVITY_ICON.study;
@@ -377,12 +383,12 @@ export default function DashboardPage() {
               </Card>
 
               {/* Quick actions */}
-              <Card>
-                <CardHeader><CardTitle>Quick actions</CardTitle></CardHeader>
+              <Card className="premium-card">
+                <CardHeader><CardTitle className="text-base font-semibold tracking-tight">Quick actions</CardTitle></CardHeader>
                 <CardContent className="grid grid-cols-4 gap-2">
                   {quickActions.map(a => (
-                    <Link key={a.path} href={a.path} className="flex flex-col items-center gap-1 rounded-xl p-2 text-center hover:bg-accent">
-                      <a.icon className="h-5 w-5 text-primary" />
+                    <Link key={a.path} href={a.path} className="flex flex-col items-center gap-1.5 rounded-2xl border border-transparent p-2.5 text-center transition hover:border-white/10 hover:bg-white/[0.04]">
+                      <a.icon className="h-5 w-5 text-indigo-300" />
                       <span className="text-[10px] font-medium leading-tight">{a.label}</span>
                     </Link>
                   ))}
@@ -393,6 +399,6 @@ export default function DashboardPage() {
         </div>
       </div>
       <Footer />
-    </main>
+    </PremiumShell>
   );
 }

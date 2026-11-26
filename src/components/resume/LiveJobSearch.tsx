@@ -187,9 +187,9 @@ export const LiveJobSearch: React.FC = () => {
         )}
 
         {/* Search Bar & Controls */}
-        <div className="relative rounded-3xl bg-slate-900/90 border border-slate-800 backdrop-blur-xl shadow-2xl shadow-cyan-950/20 overflow-hidden">
+        <div className="relative rounded-3xl premium-card backdrop-blur-xl shadow-2xl shadow-cyan-950/20 overflow-hidden">
           {/* Neon accent top bar */}
-          <div className="h-1 w-full bg-gradient-to-r from-cyan-500 via-indigo-500 to-purple-500" />
+          <div className="h-1 w-full bg-gradient-to-r from-amber-300 via-violet-400 to-indigo-400" />
 
           <div className="p-6 border-b border-slate-800/80">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -337,7 +337,7 @@ export const LiveJobSearch: React.FC = () => {
         </div>
 
         {/* Filter by minimum match */}
-        <div className="flex items-center gap-2 bg-slate-900/90 border border-slate-800 px-3.5 py-2 rounded-xl backdrop-blur-md">
+        <div className="flex items-center gap-2 premium-card px-3.5 py-2 rounded-xl backdrop-blur-md">
           <Filter className="h-3.5 w-3.5 text-cyan-400" />
           <span className="text-xs font-semibold text-slate-300">Min Match:</span>
           <select
@@ -356,7 +356,7 @@ export const LiveJobSearch: React.FC = () => {
       {isLoading && (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {[1, 2, 3, 4, 5, 6].map((i) => (
-            <div key={i} className="rounded-2xl bg-slate-900/60 border border-slate-800 p-6 space-y-4 animate-pulse">
+            <div key={i} className="rounded-2xl premium-card p-6 space-y-4 animate-pulse">
               <div className="flex justify-between items-start">
                 <div className="w-12 h-12 bg-slate-800 rounded-xl" />
                 <div className="w-20 h-6 bg-slate-800 rounded-full" />
@@ -467,7 +467,7 @@ export const LiveJobSearch: React.FC = () => {
 
       {/* Empty State */}
       {!isLoading && filteredJobs.length === 0 && (
-        <div className="rounded-3xl bg-slate-900/80 border border-slate-800 p-12 text-center space-y-4 shadow-xl">
+        <div className="rounded-3xl premium-card p-12 text-center space-y-4 shadow-xl">
           <div className="w-16 h-16 rounded-2xl bg-slate-800/80 border border-slate-700/60 flex items-center justify-center mx-auto text-slate-400">
             <Search className="h-8 w-8" />
           </div>

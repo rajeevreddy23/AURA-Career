@@ -127,7 +127,7 @@ export const SkillImprovementPlan: React.FC = () => {
       <motion.div
         initial={{ opacity: 0, y: 15 }}
         animate={{ opacity: 1, y: 0 }}
-        className="relative overflow-hidden p-6 rounded-3xl bg-slate-900/90 border border-slate-800 backdrop-blur-xl shadow-2xl shadow-amber-950/20"
+        className="relative overflow-hidden p-6 rounded-3xl premium-card backdrop-blur-xl shadow-2xl shadow-amber-950/20"
       >
         <div className="h-1 w-full bg-gradient-to-r from-amber-500 via-orange-500 to-purple-500 absolute top-0 left-0" />
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
@@ -155,10 +155,10 @@ export const SkillImprovementPlan: React.FC = () => {
       {/* Grid: 2 Columns */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
         {/* Column 1: Skills to Improve */}
-        <div className="lg:col-span-6 rounded-3xl bg-slate-900/90 border border-slate-800 backdrop-blur-xl shadow-xl overflow-hidden flex flex-col">
+        <div className="lg:col-span-6 rounded-3xl premium-card backdrop-blur-xl shadow-xl overflow-hidden flex flex-col">
           <div className="p-6 border-b border-slate-800/80 flex items-center justify-between">
             <div className="flex items-center gap-2.5">
-              <div className="p-2 bg-purple-500/10 text-purple-400 border border-purple-500/20 rounded-xl">
+              <div className="p-2 bg-purple-500/10 text-indigo-300 border border-indigo-500/20 rounded-xl">
                 <Target className="h-5 w-5" />
               </div>
               <div>
@@ -166,7 +166,7 @@ export const SkillImprovementPlan: React.FC = () => {
                 <p className="text-xs text-slate-400">Master these missing keywords to unlock senior roles.</p>
               </div>
             </div>
-            <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-purple-500/15 text-purple-300 border border-purple-500/30">
+            <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-purple-500/15 text-indigo-200 border border-indigo-500/30">
               {skillsToImprove.length} Skills
             </span>
           </div>
@@ -177,12 +177,12 @@ export const SkillImprovementPlan: React.FC = () => {
               return (
                 <div
                   key={idx}
-                  className="p-4 rounded-2xl bg-slate-950/60 border border-slate-800/90 hover:border-purple-500/40 transition-all duration-200 flex flex-col justify-between gap-3 group"
+                  className="p-4 rounded-2xl bg-slate-950/60 border border-slate-800/90 hover:border-indigo-500/40 transition-all duration-200 flex flex-col justify-between gap-3 group"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <div className="flex items-center gap-2">
-                        <h4 className="font-bold text-white text-base group-hover:text-purple-300 transition-colors">
+                        <h4 className="font-bold text-white text-base group-hover:text-indigo-200 transition-colors">
                           {item.skill}
                         </h4>
                         <span
@@ -205,7 +205,7 @@ export const SkillImprovementPlan: React.FC = () => {
                     </span>
                     <Link
                       href={`/classroom?topic=${encodeURIComponent(item.suggestedTopic)}`}
-                      className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1 rounded-xl bg-purple-500/10 text-purple-300 border border-purple-500/30 hover:bg-purple-500/20 hover:border-purple-500/50 transition-all"
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1 rounded-xl bg-purple-500/10 text-indigo-200 border border-indigo-500/30 hover:bg-purple-500/20 hover:border-indigo-500/50 transition-all"
                     >
                       <BookOpen className="h-3.5 w-3.5" />
                       <span>Learn in Classroom</span>
@@ -219,7 +219,7 @@ export const SkillImprovementPlan: React.FC = () => {
         </div>
 
         {/* Column 2: Resume Updates Needed */}
-        <div className="lg:col-span-6 rounded-3xl bg-slate-900/90 border border-slate-800 backdrop-blur-xl shadow-xl overflow-hidden flex flex-col">
+        <div className="lg:col-span-6 rounded-3xl premium-card backdrop-blur-xl shadow-xl overflow-hidden flex flex-col">
           <div className="p-6 border-b border-slate-800/80 flex items-center justify-between">
             <div className="flex items-center gap-2.5">
               <div className="p-2 bg-amber-500/10 text-amber-400 border border-amber-500/20 rounded-xl">
@@ -260,8 +260,8 @@ export const SkillImprovementPlan: React.FC = () => {
       </div>
 
       {/* AI Resume Section Rewriter / Enhancer */}
-      <div className="relative rounded-3xl bg-slate-900/90 border border-slate-800 backdrop-blur-xl shadow-2xl shadow-indigo-950/20 overflow-hidden">
-        <div className="h-1 w-full bg-gradient-to-r from-purple-500 via-indigo-500 to-cyan-500" />
+      <div className="relative rounded-3xl premium-card backdrop-blur-xl shadow-2xl shadow-indigo-950/20 overflow-hidden">
+        <div className="h-1 w-full bg-gradient-to-r from-indigo-400 via-violet-400 to-amber-300" />
 
         <div className="p-6 border-b border-slate-800/80">
           <div className="flex items-center gap-3.5">
@@ -313,7 +313,7 @@ export const SkillImprovementPlan: React.FC = () => {
             <button
               onClick={handleImproveContent}
               disabled={isImproving || !customInput.trim()}
-              className="px-6 py-2.5 rounded-xl font-bold text-sm bg-gradient-to-r from-purple-600 via-indigo-600 to-cyan-600 hover:from-purple-500 hover:to-cyan-500 text-white shadow-lg shadow-indigo-600/25 flex items-center gap-2 transition-all cursor-pointer disabled:opacity-50"
+              className="px-6 py-2.5 rounded-xl font-bold text-sm bg-[linear-gradient(135deg,#fde68a,#f5c542_45%,#d99a1e)] hover:brightness-110 text-[#1a1203] font-semibold shadow-lg shadow-amber-500/25 flex items-center gap-2 transition-all cursor-pointer disabled:opacity-50"
             >
               {isImproving ? (
                 <>
