@@ -1,13 +1,13 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import dynamic from 'next/dynamic';
 import { Mic, Pencil, MousePointer2, Brain, Hand, Sparkles, MessageSquare } from 'lucide-react';
 import type { TeacherProfile } from '@/lib/ai/teachers';
 import type { TeachingFormat } from '@/lib/ai/teacherStyles';
 import type { Avatar3DGesture, Avatar3DState } from '../avatarTypes';
 
-const ExactTeacher3D = dynamic(() => import('../Teacher3DModel'), { ssr: false, loading: () => <div className="h-full w-full animate-pulse rounded-3xl bg-muted/40" /> });
+const PoseTeacher = dynamic(() => import('../PoseTeacher'), { ssr: false, loading: () => <div className="h-full w-full animate-pulse rounded-3xl bg-muted/40" /> });
 
 interface Props {
   teacher: TeacherProfile;
@@ -28,13 +28,6 @@ const ACTION_ICON: Record<Avatar3DGesture, React.ReactNode> = {
 /** The classroom floor: the full-body teacher standing beside the smart board. */
 export default function TeacherStage({ teacher, format, gesture, state, action, caption, className = '' }: Props) {
   const speaking = state === 'speaking';
-  const [photo, setPhoto] = useState(false);
-  useEffect(() => { setPhoto(localStorage.getItem('aura_avatar_mode') === 'photo'); }, []);
-  const toggleLook = () => {
-    const next = photo ? 'rig' : 'photo';
-    localStorage.setItem('aura_avatar_mode', next); setPhoto(next === 'photo');
-    window.dispatchEvent(new Event('aura:avatar-mode'));
-  };
   return (
     <div className={`relative isolate overflow-hidden rounded-[28px] border border-border bg-gradient-to-b from-sky-50 via-indigo-50/70 to-violet-100/70 shadow-sm dark:from-slate-900 dark:via-indigo-950/60 dark:to-slate-950 ${className}`}>
       {/* classroom wall */}
@@ -55,9 +48,8 @@ export default function TeacherStage({ teacher, format, gesture, state, action, 
         <span className={`h-2 w-2 rounded-full ${speaking ? 'animate-pulse bg-emerald-500' : 'bg-muted-foreground/50'}`} />{speaking ? 'Speaking' : state === 'thinking' ? 'Thinking' : 'Live'}
       </div>
 
-      <ExactTeacher3D key={teacher.id} teacherStyle={teacher.id} framing="full" gesture={gesture} state={state} boardSide="left" className="h-full min-h-[340px] w-full" />
+      <PoseTeacher key={teacher.id} teacherStyle={teacher.id} gesture={gesture} state={state} className="absolute inset-x-0 bottom-[12%] top-14 lg:bottom-[13%]" />
 
-      <button onClick={toggleLook} className="absolute bottom-3 right-3 z-20 hidden rounded-full border border-border bg-card/90 px-2.5 py-1 text-[10.5px] font-semibold text-foreground backdrop-blur transition hover:bg-accent lg:block" title="Switch between the moving 3D body and the photo teacher">{photo ? 'Photo' : '3D body'} ⇄</button>
 
       {/* what the teacher is doing, matched to the board */}
       {action && (

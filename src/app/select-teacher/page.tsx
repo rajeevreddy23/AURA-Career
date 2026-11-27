@@ -13,7 +13,7 @@ import { TEACHERS, getTeacher } from '@/lib/ai/teachers';
 import { TEACHING_FORMATS } from '@/lib/ai/teacherStyles';
 import { ArrowLeft, ChevronRight, Check, Sparkles, Volume2, MessageSquareText, Code2, PenLine } from 'lucide-react';
 
-const ExactTeacher3D = dynamic(() => import('@/components/classroom/Teacher3DModel'), { ssr: false });
+const PoseTeacher = dynamic(() => import('@/components/classroom/PoseTeacher'), { ssr: false });
 
 function SelectTeacherInner() {
   const router = useRouter();
@@ -69,7 +69,7 @@ function SelectTeacherInner() {
                 >
                   <div className="relative h-72 overflow-hidden" style={{ background: `linear-gradient(180deg, ${t.color}22, ${t.color}0d 70%, transparent)` }}>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={`/teachers/exact/${t.id}.webp`} alt={`${t.name}, ${t.role}`} className="absolute inset-0 h-full w-full object-contain object-bottom px-2 pt-2 transition-transform duration-500 group-hover:scale-[1.04]" />
+                    <img src={`/teachers/poses/${t.id}/idle.webp`} alt={`${t.name}, ${t.role}`} className="absolute inset-0 h-full w-full object-contain object-bottom px-2 pt-2 transition-transform duration-500 group-hover:scale-[1.04]" />
                     {on && <span className="absolute right-2.5 top-2.5 grid h-6 w-6 place-items-center rounded-full bg-primary text-primary-foreground shadow"><Check className="h-3.5 w-3.5" /></span>}
                   </div>
                   <div className="space-y-1.5 p-3.5">
@@ -89,7 +89,7 @@ function SelectTeacherInner() {
               className="mt-8 grid gap-6 overflow-hidden rounded-[32px] border border-border bg-card p-5 shadow-sm sm:p-7 md:grid-cols-[260px_1fr]"
             >
               <div className="relative h-[360px] overflow-hidden rounded-3xl border border-border bg-gradient-to-b from-sky-50 to-violet-100/70 dark:from-slate-900 dark:to-indigo-950/70">
-                <ExactTeacher3D key={selected} teacherStyle={selected} framing="full" gesture={speaking ? 'explain' : 'wave'} state={speaking ? 'speaking' : 'idle'} className="h-full w-full" />
+                <PoseTeacher key={selected} teacherStyle={selected} gesture={speaking ? 'explain' : 'idle'} state={speaking ? 'speaking' : 'idle'} className="absolute inset-0 top-3" />
               </div>
               <div className="flex flex-col justify-center gap-4">
                 <div>

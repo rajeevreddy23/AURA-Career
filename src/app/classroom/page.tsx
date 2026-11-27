@@ -33,6 +33,12 @@ function gestureFor(b: Block): { g: Avatar3DGesture; label: string } {
     case 'table': return { g: 'point', label: 'Pointing at the table' };
     case 'quote': return /\?|check|try|your turn|imagine/i.test(b.text) ? { g: 'think', label: 'Asking you a question' } : { g: 'explain', label: 'Explaining' };
     case 'h': return { g: 'point', label: 'Writing the heading' };
+    case 'p':
+      if (/\?\s*$|what (do|would|happens)|can you|think about/i.test(b.text)) return { g: 'think', label: 'Asking you to think' };
+      if (/\b(look at|notice|here|this line|on the board|below|above)\b/i.test(b.text)) return { g: 'point', label: 'Pointing at the board' };
+      if (/\b(first|second|third|two|three|steps?)\b/i.test(b.text)) return { g: 'count', label: 'Counting it out' };
+      if (/\b(great|well done|awesome|nice|you got it)\b/i.test(b.text)) return { g: 'celebrate', label: 'Cheering you on' };
+      return { g: 'explain', label: 'Explaining' };
     default: return { g: 'explain', label: 'Explaining' };
   }
 }
@@ -330,7 +336,7 @@ export default function LiveClassroomPage() {
             <button key={t.id} onClick={() => switchTeacher(t.id)} role="tab" aria-selected={t.id === teacherId} title={`${t.name} — ${TEACHING_FORMATS[t.id].format}`}
               className={`relative h-8 w-8 overflow-hidden rounded-xl transition ${t.id === teacherId ? 'ring-2 ring-primary ring-offset-2 ring-offset-background' : 'opacity-70 hover:opacity-100'}`}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={`/teachers/exact/${t.id}.webp`} alt={t.name} className="h-full w-full scale-[2.2] object-cover object-[50%_6%]" />
+              <img src={`/teachers/poses/${t.id}/idle.webp`} alt={t.name} className="h-full w-full scale-[2.2] object-cover object-[50%_6%]" />
             </button>
           ))}
         </div>
@@ -347,7 +353,7 @@ export default function LiveClassroomPage() {
       </header>
 
       {/* ── Body: smart board + teacher */}
-      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] gap-3 p-2 sm:p-4 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_380px]">
+      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] gap-3 p-2 sm:p-4 lg:grid-cols-[340px_minmax(0,1fr)] xl:grid-cols-[380px_minmax(0,1fr)]">
         {/* Smart board */}
         <div className="flex min-h-0 flex-col rounded-[30px] bg-gradient-to-b from-slate-200 to-slate-300 p-1.5 shadow-lg dark:from-slate-700 dark:to-slate-800">
           <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[24px] border border-border bg-background">
@@ -397,7 +403,7 @@ export default function LiveClassroomPage() {
                               {TEACHERS.filter(x => x.id !== t.teacherId).map(x => (
                                 <button key={x.id} onClick={() => { setTeacherMenu(null); void ask(t.q, { teacher: x.id }); }} className="flex w-full items-center gap-2 rounded-xl px-2 py-1.5 text-left transition hover:bg-accent">
                                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                                  <img src={`/teachers/exact/${x.id}.webp`} alt="" className="h-7 w-7 shrink-0 scale-100 rounded-lg object-cover object-[50%_6%]" />
+                                  <img src={`/teachers/poses/${x.id}/idle.webp`} alt="" className="h-7 w-7 shrink-0 scale-100 rounded-lg object-cover object-[50%_6%]" />
                                   <span className="leading-tight"><span className="block text-[12.5px] font-semibold text-foreground">{x.name}</span><span className="block text-[10.5px] text-muted-foreground">{TEACHING_FORMATS[x.id].format}</span></span>
                                 </button>
                               ))}
@@ -446,7 +452,7 @@ export default function LiveClassroomPage() {
         </div>
 
         {/* Teacher */}
-        <TeacherStage teacher={teacher} format={fmt} gesture={gesture} state={tState} action={action} caption={caption} className="hidden min-h-0 lg:block" />
+        <TeacherStage teacher={teacher} format={fmt} gesture={gesture} state={tState} action={action} caption={caption} className="hidden min-h-0 lg:order-first lg:block" />
       </div>
 
       {/* Mobile teacher chip */}
