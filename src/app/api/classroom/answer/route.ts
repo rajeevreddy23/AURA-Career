@@ -38,7 +38,8 @@ export async function POST(req: NextRequest) {
       const kill = setTimeout(() => ac.abort(), 55000);
       let any = false;
       try {
-        for await (const chunk of streamLLMText(system, user, { temperature: 0.55, maxTokens: format.maxTokens }, ac.signal)) {
+        const variety = ['Pick a fresh example, not the most common one.', 'Vary the wording and analogy from a typical textbook answer.', 'Start from a different angle than usual.', 'Use a concrete everyday example this time.'][Math.floor(Math.random() * 4)];
+        for await (const chunk of streamLLMText(system, `${user}\n\n(${variety})`, { temperature: 0.9, maxTokens: format.maxTokens }, ac.signal)) {
           any = true;
           controller.enqueue(encoder.encode(chunk));
         }
