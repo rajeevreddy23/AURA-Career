@@ -25,6 +25,13 @@ interface Props {
 
 const TEACHERS = ['professor', 'friend', 'simplifier', 'coach', 'expert'];
 
+/* Real motion: frame sequences cut from the teacher videos (hands, arms and legs move between frames).
+ * Keyed by teacher id; m = mouth [x, y, width] as fractions of the frame. */
+const FRAME_SET: Record<string, { dir: string; n: number; a: number; m: [number, number, number] }> = {
+  professor: { dir: 'pravalika', n: 80, a: 360 / 576, m: [0.44, 0.23, 0.07] },
+  expert: { dir: 'rajeev', n: 80, a: 310 / 565, m: [0.5, 0.155, 0.065] },
+};
+
 
 /* ---------- WebGL mesh-warp: the pose image is drawn on a grid so arms/hands, head and jaw can move smoothly ---------- */
 const VERT = `
@@ -204,6 +211,12 @@ export default function PoseTeacher({ teacherStyle, gesture = 'idle', state = 'i
       const leg = 0.006 + talkAmt * (0.014 + env * 0.02);
       const wp = { amp, open, talk: talkAmt, ph, ph2: ph + 3.1, head: Math.sin(time * 2.3) * talkAmt + Math.sin(time * 0.7) * 0.3, leg };
       for (const wk of Object.values(warps.current)) wk?.draw(wp);
+      const fs = fsRef.current;
+      if (fs && frameRef.current) {
+        const idx = Math.floor(time * 8) % fs.n;
+        const src = `/teachers/frames/${fs.dir}/${String(idx).padStart(3, '0')}.webp`;
+        if (frameRef.current.getAttribute('data-src') !== src) { frameRef.current.setAttribute('data-src', src); frameRef.current.src = src; }
+      }
       const sway = Math.sin(time * 0.9) * (talking ? 0.9 : 0.45) + (g === 'think' ? 0.6 : 0);
       const breathe = 1 + Math.sin(time * 1.7) * 0.006;
       const shift = Math.sin(time * 0.45) * (talking ? 3 : 1.5);
@@ -219,6 +232,15 @@ export default function PoseTeacher({ teacherStyle, gesture = 'idle', state = 'i
     tick();
     return () => cancelAnimationFrame(raf);
   }, []);
+
+  const fset = FRAME_SET[t];
+  const fsRef = useRef(fset);
+  fsRef.current = fset;
+  const frameRef = useRef<HTMLImageElement | null>(null);
+  useEffect(() => {
+    if (!fset) return;
+    for (let i = 0; i < fset.n; i++) { const im = new Image(); im.src = `/teachers/frames/${fset.dir}/${String(i).padStart(3, '0')}.webp`; }
+  }, [fset]);
 
   const half = HALF_BODY[t];
   const layer = (p: string | null, visible: boolean, key: string) => {
@@ -247,6 +269,30 @@ export default function PoseTeacher({ teacherStyle, gesture = 'idle', state = 'i
       </div>
     );
   };
+
+  if (fset) {
+    let h = box.h * 0.97, w = h * fset.a;
+    if (w > box.w * 0.98) { w = box.w * 0.98; h = w / fset.a; }
+    return (
+      <div ref={boxRef} className={`${/\babsolute\b/.test(className) ? "" : "relative "}overflow-hidden ${className}`}>
+        <div aria-hidden className="absolute bottom-[1.5%] left-1/2 h-[3%] w-[46%] -translate-x-1/2 rounded-[50%] bg-black/15 blur-md" />
+        <div ref={bodyRef} className="absolute inset-0 origin-bottom will-change-transform">
+          <div className="absolute bottom-0 left-1/2 -translate-x-1/2" style={{ width: w, height: h }}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img ref={frameRef} src={`/teachers/frames/${fset.dir}/000.webp`} alt="" draggable={false} className="h-full w-full select-none object-contain" />
+            <div ref={el => { mouthRefs.current['f'] = el; }} aria-hidden className="pointer-events-none absolute"
+              style={{
+                left: `${fset.m[0] * 100}%`, top: `${fset.m[1] * 100}%`, width: `${fset.m[2] * 100}%`, aspectRatio: '1.9',
+                borderRadius: '45% 45% 55% 55% / 35% 35% 65% 65%',
+                background: 'radial-gradient(ellipse at 50% 92%, #c9626a 0 26%, transparent 28%), linear-gradient(to bottom, #f4eeea 0 13%, #4a1517 15% 100%)',
+                boxShadow: '0 0 0 1.5px rgba(196,104,104,0.85), 0 0 3px 1px rgba(120,40,40,0.35)',
+                opacity: 0, transformOrigin: '50% 38%',
+              }} />
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div ref={boxRef} className={`${/\babsolute\b/.test(className) ? "" : "relative "}overflow-hidden ${className}`}>
