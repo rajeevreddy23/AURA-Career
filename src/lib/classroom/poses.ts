@@ -58,84 +58,60 @@ export const POSES: Record<string, Record<string, PoseInfo>> = {
   }
  },
  "expert": {
-  "arms": {
-   "a": 0.7089,
+  "discuss": {
+   "a": 0.4582,
    "m": [
-    0.4227,
-    0.3139,
-    0.1411
-   ]
-  },
-  "celebrate": {
-   "a": 1.0223,
-   "m": [
-    0.4443,
-    0.3256,
-    0.0978
+    0.416,
+    0.15,
+    0.08
    ]
   },
   "explain": {
-   "a": 1.3101,
+   "a": 0.4838,
    "m": [
-    0.507,
-    0.3655,
-    0.0763
+    0.5,
+    0.148,
+    0.07
    ]
   },
   "idle": {
-   "a": 0.8534,
+   "a": 0.3482,
    "m": [
-    0.386,
-    0.3328,
-    0.1172
-   ]
-  },
-  "info": {
-   "a": 0.9381,
-   "m": [
-    0.4102,
-    0.3728,
-    0.1066
-   ]
-  },
-  "ok": {
-   "a": 0.8626,
-   "m": [
-    0.47,
-    0.3555,
-    0.1159
+    0.6,
+    0.136,
+    0.1
    ]
   },
   "point": {
-   "a": 0.8246,
+   "a": 0.3754,
    "m": [
-    0.3593,
-    0.368,
-    0.1213
+    0.405,
+    0.144,
+    0.08
    ]
   },
-  "present": {
-   "a": 1.3156,
+  "stand": {
+   "a": 0.2953,
    "m": [
-    0.2747,
-    0.365,
-    0.076
+    0.4,
+    0.147,
+    0.12
+   ]
+  },
+  "teach": {
+   "a": 0.4177,
+   "m": [
+    0.537,
+    0.148,
+    0.08
    ]
   },
   "think": {
-   "a": 0.8323,
+   "a": 0.2989,
    "m": [
-    0.32,
-    0.3983,
-    0.1201
-   ]
-  },
-  "thumbs": {
-   "a": 0.9335,
-   "m": [
-    0.4405,
-    0.3605,
-    0.1071
+    0.378,
+    0.144,
+    0.12
    ]
   }
  },
@@ -519,41 +495,40 @@ export const GESTURE_POSES: Record<string, Record<Avatar3DGesture, string[]>> = 
  "expert": {
   "idle": [
    "idle",
-   "arms"
+   "stand"
   ],
   "explain": [
    "explain",
-   "present",
-   "info"
+   "discuss",
+   "teach"
   ],
   "point": [
-   "point",
-   "present"
+   "point"
   ],
   "write": [
-   "present"
+   "teach"
   ],
   "count": [
-   "ok",
-   "info"
+   "teach",
+   "discuss"
   ],
   "think": [
    "think"
   ],
   "wave": [
-   "info"
+   "explain"
   ],
   "listen": [
-   "arms"
+   "stand"
   ],
   "celebrate": [
-   "celebrate",
-   "thumbs"
+   "explain",
+   "discuss"
   ]
  }
 };
 
 /** Half-body characters are framed from the waist up. */
-export const HALF_BODY: Record<string, boolean> = { expert: true };
+export const HALF_BODY: Record<string, boolean> = {};
 
 export const poseSrc = (teacher: string, pose: string) => `/teachers/poses/${teacher}/${pose}.webp`;

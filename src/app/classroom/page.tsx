@@ -336,7 +336,7 @@ export default function LiveClassroomPage() {
             <button key={t.id} onClick={() => switchTeacher(t.id)} role="tab" aria-selected={t.id === teacherId} title={`${t.name} — ${TEACHING_FORMATS[t.id].format}`}
               className={`relative h-8 w-8 overflow-hidden rounded-xl transition ${t.id === teacherId ? 'ring-2 ring-primary ring-offset-2 ring-offset-background' : 'opacity-70 hover:opacity-100'}`}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={`/teachers/poses/${t.id}/idle.webp`} alt={t.name} className="h-full w-full scale-[2.2] object-cover object-[50%_6%]" />
+              <img src={`/teachers/poses/${t.id}/idle.webp`} alt={t.name} className="h-full w-full origin-[50%_0%] scale-[2] object-cover object-[50%_0%]" />
             </button>
           ))}
         </div>
