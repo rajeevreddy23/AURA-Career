@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { Mic, Pencil, MousePointer2, Brain, Hand, Sparkles, MessageSquare } from 'lucide-react';
 import type { TeacherProfile } from '@/lib/ai/teachers';
@@ -28,6 +28,13 @@ const ACTION_ICON: Record<Avatar3DGesture, React.ReactNode> = {
 /** The classroom floor: the full-body teacher standing beside the smart board. */
 export default function TeacherStage({ teacher, format, gesture, state, action, caption, className = '' }: Props) {
   const speaking = state === 'speaking';
+  const [photo, setPhoto] = useState(false);
+  useEffect(() => { setPhoto(localStorage.getItem('aura_avatar_mode') === 'photo'); }, []);
+  const toggleLook = () => {
+    const next = photo ? 'rig' : 'photo';
+    localStorage.setItem('aura_avatar_mode', next); setPhoto(next === 'photo');
+    window.dispatchEvent(new Event('aura:avatar-mode'));
+  };
   return (
     <div className={`relative isolate overflow-hidden rounded-[28px] border border-border bg-gradient-to-b from-sky-50 via-indigo-50/70 to-violet-100/70 shadow-sm dark:from-slate-900 dark:via-indigo-950/60 dark:to-slate-950 ${className}`}>
       {/* classroom wall */}
@@ -49,6 +56,8 @@ export default function TeacherStage({ teacher, format, gesture, state, action, 
       </div>
 
       <ExactTeacher3D key={teacher.id} teacherStyle={teacher.id} framing="full" gesture={gesture} state={state} boardSide="left" className="h-full min-h-[340px] w-full" />
+
+      <button onClick={toggleLook} className="absolute bottom-3 right-3 z-20 hidden rounded-full border border-border bg-card/90 px-2.5 py-1 text-[10.5px] font-semibold text-foreground backdrop-blur transition hover:bg-accent lg:block" title="Switch between the moving 3D body and the photo teacher">{photo ? 'Photo' : '3D body'} ⇄</button>
 
       {/* what the teacher is doing, matched to the board */}
       {action && (

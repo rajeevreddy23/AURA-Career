@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { getSpeechFrame } from '@/lib/ai/voice';
 import ExactTeacher3D from './ExactTeacher3D';
+import TeacherAvatar3D from './TeacherAvatar3D';
 import type { Avatar3DGesture, Avatar3DState } from './avatarTypes';
 
 interface Props {
@@ -156,17 +157,25 @@ function Model3D({ teacherStyle, gesture = 'idle', state = 'idle', boardSide = '
 }
 
 export default function Teacher3DModel(props: Props) {
-  // 'checking' → look for the .glb; 'model' → use it; 'photo' → fall back to the photo teacher
-  const [mode, setMode] = useState<'checking' | 'model' | 'photo'>('checking');
+  // glb (if a model file exists) → full-body 3D rig (default) → photo teacher (student's choice)
+  const [mode, setMode] = useState<'checking' | 'model' | 'rig'>('checking');
+  const [photo, setPhoto] = useState(false);
+  useEffect(() => {
+    const read = () => setPhoto(localStorage.getItem('aura_avatar_mode') === 'photo');
+    read();
+    window.addEventListener('aura:avatar-mode', read);
+    return () => window.removeEventListener('aura:avatar-mode', read);
+  }, []);
   useEffect(() => {
     let alive = true;
     setMode('checking');
     fetch(`/teachers/3d/${props.teacherStyle}.glb`, { method: 'HEAD' })
-      .then(r => { if (alive) setMode(r.ok && !/text\/html/.test(r.headers.get('content-type') || '') ? 'model' : 'photo'); })
-      .catch(() => { if (alive) setMode('photo'); });
+      .then(r => { if (alive) setMode(r.ok && !/text\/html/.test(r.headers.get('content-type') || '') ? 'model' : 'rig'); })
+      .catch(() => { if (alive) setMode('rig'); });
     return () => { alive = false; };
   }, [props.teacherStyle]);
+  if (photo) return <ExactTeacher3D {...props} />;
   if (mode === 'checking') return <div className={props.className} />;
-  if (mode === 'photo') return <ExactTeacher3D {...props} />;
-  return <Model3D {...props} onFail={() => setMode('photo')} />;
+  if (mode === 'rig') return <TeacherAvatar3D {...props} />;
+  return <Model3D {...props} onFail={() => setMode('rig')} />;
 }
