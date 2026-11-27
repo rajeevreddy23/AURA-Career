@@ -13,7 +13,7 @@ import { TEACHERS, getTeacher } from '@/lib/ai/teachers';
 import { TEACHING_FORMATS } from '@/lib/ai/teacherStyles';
 import { ArrowLeft, ChevronRight, Check, Sparkles, Volume2, MessageSquareText, Code2, PenLine } from 'lucide-react';
 
-const ExactTeacher3D = dynamic(() => import('@/components/classroom/ExactTeacher3D'), { ssr: false });
+const ExactTeacher3D = dynamic(() => import('@/components/classroom/Teacher3DModel'), { ssr: false });
 
 function SelectTeacherInner() {
   const router = useRouter();

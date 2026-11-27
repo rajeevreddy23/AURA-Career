@@ -7,7 +7,7 @@ import type { TeacherProfile } from '@/lib/ai/teachers';
 import type { TeachingFormat } from '@/lib/ai/teacherStyles';
 import type { Avatar3DGesture, Avatar3DState } from '../avatarTypes';
 
-const ExactTeacher3D = dynamic(() => import('../ExactTeacher3D'), { ssr: false, loading: () => <div className="h-full w-full animate-pulse rounded-3xl bg-muted/40" /> });
+const ExactTeacher3D = dynamic(() => import('../Teacher3DModel'), { ssr: false, loading: () => <div className="h-full w-full animate-pulse rounded-3xl bg-muted/40" /> });
 
 interface Props {
   teacher: TeacherProfile;
