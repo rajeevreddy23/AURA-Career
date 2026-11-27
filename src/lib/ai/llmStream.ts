@@ -95,14 +95,15 @@ async function* openAIStyle(url: string, headers: Record<string, string>, models
 }
 
 export async function* streamLLMText(system: string, user: string, options: LLMOptions = {}, signal: AbortSignal): AsyncGenerator<string> {
+  // OpenRouter first (the latest key), then the older providers as fallbacks
   const providers: Array<() => AsyncGenerator<string>> = [
+    () => process.env.OPENROUTER_API_KEY
+      ? openAIStyle('https://openrouter.ai/api/v1/chat/completions', { Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`, 'HTTP-Referer': 'https://auracareer.com', 'X-Title': 'AuraCareer' }, ['google/gemini-2.0-flash-lite-001', 'meta-llama/llama-3.3-70b-instruct'], system, user, options, signal)
+      : (async function* () { throw new Error('no openrouter key'); })(),
     () => geminiStream(system, user, options, signal),
     () => process.env.GROQ_API_KEY
       ? openAIStyle('https://api.groq.com/openai/v1/chat/completions', { Authorization: `Bearer ${process.env.GROQ_API_KEY}` }, ['openai/gpt-oss-120b', 'openai/gpt-oss-20b'], system, user, options, signal)
       : (async function* () { throw new Error('no groq key'); })(),
-    () => process.env.OPENROUTER_API_KEY
-      ? openAIStyle('https://openrouter.ai/api/v1/chat/completions', { Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`, 'HTTP-Referer': 'https://auracareer.com', 'X-Title': 'AuraCareer' }, ['google/gemini-2.0-flash-lite-001', 'meta-llama/llama-3.3-70b-instruct'], system, user, options, signal)
-      : (async function* () { throw new Error('no openrouter key'); })(),
   ];
   for (const make of providers) {
     let produced = false;

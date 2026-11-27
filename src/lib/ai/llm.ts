@@ -194,7 +194,7 @@ async function callOpenRouter(
   userPrompt: string,
   options: LLMOptions = {}
 ): Promise<string | null> {
-  const apiKey = process.env.NVIDIA_API_KEY || process.env.OPENROUTER_API_KEY;
+  const apiKey = process.env.OPENROUTER_API_KEY;
   if (!apiKey) return null;
 
   const candidateModels = [
@@ -256,17 +256,15 @@ export async function generateLLMText(
   userPrompt: string,
   options: LLMOptions = {}
 ): Promise<string | null> {
-  // 1. Tier 1: Google Gemini (gemini-2.5-flash)
+  // 1. OpenRouter first (latest key), then Gemini and Groq as fallbacks
+  const openRouterRes = await callOpenRouter(systemPrompt, userPrompt, options);
+  if (openRouterRes) return openRouterRes;
+
   const geminiRes = await callGemini(systemPrompt, userPrompt, options);
   if (geminiRes) return geminiRes;
 
-  // 2. Tier 2: Groq (Ultra-fast)
   const groqRes = await callGroq(systemPrompt, userPrompt, options);
   if (groqRes) return groqRes;
-
-  // 3. Tier 3: OpenRouter API
-  const openRouterRes = await callOpenRouter(systemPrompt, userPrompt, options);
-  if (openRouterRes) return openRouterRes;
 
   return null;
 }
