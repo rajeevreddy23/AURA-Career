@@ -100,8 +100,8 @@ export async function* streamLLMText(system: string, user: string, options: LLMO
     () => process.env.GROQ_API_KEY
       ? openAIStyle('https://api.groq.com/openai/v1/chat/completions', { Authorization: `Bearer ${process.env.GROQ_API_KEY}` }, ['openai/gpt-oss-120b', 'openai/gpt-oss-20b'], system, user, options, signal)
       : (async function* () { throw new Error('no groq key'); })(),
-    () => (process.env.NVIDIA_API_KEY || process.env.OPENROUTER_API_KEY)
-      ? openAIStyle('https://openrouter.ai/api/v1/chat/completions', { Authorization: `Bearer ${process.env.NVIDIA_API_KEY || process.env.OPENROUTER_API_KEY}`, 'HTTP-Referer': 'https://auracareer.com', 'X-Title': 'AuraCareer' }, ['google/gemini-2.0-flash-lite-001', 'meta-llama/llama-3.3-70b-instruct'], system, user, options, signal)
+    () => process.env.OPENROUTER_API_KEY
+      ? openAIStyle('https://openrouter.ai/api/v1/chat/completions', { Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`, 'HTTP-Referer': 'https://auracareer.com', 'X-Title': 'AuraCareer' }, ['google/gemini-2.0-flash-lite-001', 'meta-llama/llama-3.3-70b-instruct'], system, user, options, signal)
       : (async function* () { throw new Error('no openrouter key'); })(),
   ];
   for (const make of providers) {
