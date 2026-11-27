@@ -195,6 +195,41 @@ export const POSES: Record<string, Record<string, PoseInfo>> = {
     0.164,
     0.0822
    ]
+  },
+  "explain": {
+   "a": 0.5,
+   "m": [
+    0.5,
+    0.16,
+    0.0659
+   ]
+  },
+  "discuss": {
+   "a": 0.44,
+   "m": [
+    0.53,
+    0.15,
+    0.075
+   ]
+  },
+  "teach": {
+   "a": 0.44,
+   "m": [
+    0.55,
+    0.134,
+    0.0749
+   ]
+  },
+  "point": {
+   "a": 0.3982,
+   "m": [
+    0.45,
+    0.16,
+    0.0828
+   ]
+  },
+  "write": {
+   "a": 0.4236
   }
  },
  "professor": {
@@ -253,6 +288,41 @@ export const POSES: Record<string, Record<string, PoseInfo>> = {
     0.13,
     0.0651
    ]
+  },
+  "explain": {
+   "a": 0.5,
+   "m": [
+    0.5,
+    0.16,
+    0.0659
+   ]
+  },
+  "discuss": {
+   "a": 0.44,
+   "m": [
+    0.53,
+    0.15,
+    0.075
+   ]
+  },
+  "teach": {
+   "a": 0.44,
+   "m": [
+    0.55,
+    0.134,
+    0.0749
+   ]
+  },
+  "point": {
+   "a": 0.3982,
+   "m": [
+    0.45,
+    0.16,
+    0.0828
+   ]
+  },
+  "write": {
+   "a": 0.4236
   }
  },
  "simplifier": {
@@ -318,18 +388,19 @@ export const GESTURE_POSES: Record<string, Record<Avatar3DGesture, string[]>> = 
    "stand"
   ],
   "explain": [
-   "hip",
-   "three4",
-   "stand"
-  ],
-  "point": [
-   "three4",
+   "explain",
+   "discuss",
+   "teach",
    "hip"
   ],
+  "point": [
+   "point"
+  ],
   "write": [
-   "three4"
+   "write"
   ],
   "count": [
+   "teach",
    "peace"
   ],
   "think": [
@@ -342,7 +413,8 @@ export const GESTURE_POSES: Record<string, Record<Avatar3DGesture, string[]>> = 
    "stand"
   ],
   "celebrate": [
-   "peace"
+   "peace",
+   "explain"
   ]
  },
  "friend": {
@@ -351,18 +423,19 @@ export const GESTURE_POSES: Record<string, Record<Avatar3DGesture, string[]>> = 
    "stand"
   ],
   "explain": [
-   "hip",
-   "three4",
-   "stand"
-  ],
-  "point": [
-   "three4",
+   "explain",
+   "discuss",
+   "teach",
    "hip"
   ],
+  "point": [
+   "point"
+  ],
   "write": [
-   "three4"
+   "write"
   ],
   "count": [
+   "teach",
    "peace"
   ],
   "think": [
@@ -375,7 +448,8 @@ export const GESTURE_POSES: Record<string, Record<Avatar3DGesture, string[]>> = 
    "stand"
   ],
   "celebrate": [
-   "peace"
+   "peace",
+   "explain"
   ]
  },
  "simplifier": {
