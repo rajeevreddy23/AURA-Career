@@ -25,6 +25,113 @@ interface Props {
 
 const TEACHERS = ['professor', 'friend', 'simplifier', 'coach', 'expert'];
 
+
+/* ---------- WebGL mesh-warp: the pose image is drawn on a grid so arms/hands, head and jaw can move smoothly ---------- */
+const VERT = `
+attribute vec2 a_uv;
+uniform float u_a, u_cx, u_pad, u_amp, u_open, u_talk, u_ph, u_ph2, u_head;
+uniform vec2 u_mouth;
+varying vec2 v_uv;
+void main(){
+  vec2 uv=a_uv;
+  float xh=(uv.x-u_cx)*u_a;
+  float side=xh<0.0?-1.0:1.0;
+  float ax=abs(xh);
+  float w=smoothstep(0.095,0.19,ax)*smoothstep(0.0,0.09,uv.y)*(1.0-smoothstep(0.60,0.70,uv.y));
+  float far=smoothstep(0.10,0.32,ax);
+  float ph=side>0.0?u_ph:u_ph2;
+  float lift=0.55*sin(ph)+0.45*sin(ph*1.63+1.1);
+  vec2 d=vec2(0.0);
+  d.y-=u_amp*w*(0.35+0.65*far)*(lift*0.5+0.12);
+  d.x+=side*u_amp*0.30*w*far*sin(ph*1.3+0.6);
+  float head=(1.0-smoothstep(0.095,0.15,uv.y))*(1.0-smoothstep(0.07,0.12,ax));
+  d.y+=head*u_head*0.0035;
+  d.x+=head*u_head*0.0022*(1.0-uv.y*6.0);
+  vec2 q=uv-u_mouth; q.x*=u_a;
+  float g=exp(-dot(q,q)/(2.0*0.017*0.017));
+  d.y+=g*u_open*0.0055;
+  vec2 pos=uv+vec2(d.x/u_a,d.y);
+  pos=(pos+u_pad)/(1.0+2.0*u_pad);
+  gl_Position=vec4(pos.x*2.0-1.0,1.0-pos.y*2.0,0.0,1.0);
+  v_uv=uv;
+}`;
+const FRAG = `
+precision mediump float;
+varying vec2 v_uv;
+uniform sampler2D u_tex;
+void main(){ gl_FragColor=texture2D(u_tex,v_uv); }`;
+
+interface WarpParams { amp: number; open: number; talk: number; ph: number; ph2: number; head: number }
+interface Warp { draw: (p: WarpParams) => void; dispose: () => void }
+
+function createWarp(canvas: HTMLCanvasElement, src: string, a: number, m: [number, number, number] | undefined, pad: number): Warp | null {
+  const gl = canvas.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: true });
+  if (!gl) return null;
+  const sh = (type: number, code: string) => { const o = gl.createShader(type)!; gl.shaderSource(o, code); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) { console.warn('shader', gl.getShaderInfoLog(o)); return null; } return o; };
+  const vs = sh(gl.VERTEX_SHADER, VERT), fs = sh(gl.FRAGMENT_SHADER, FRAG);
+  if (!vs || !fs) return null;
+  const prog = gl.createProgram()!; gl.attachShader(prog, vs); gl.attachShader(prog, fs); gl.linkProgram(prog);
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) { console.warn('link', gl.getProgramInfoLog(prog)); return null; }
+  gl.useProgram(prog);
+  // grid mesh
+  const NX = 64, NY = Math.min(220, Math.round(64 / Math.max(0.2, a)));
+  const uv: number[] = [];
+  for (let j = 0; j <= NY; j++) for (let i = 0; i <= NX; i++) uv.push(i / NX, j / NY);
+  const idx: number[] = [];
+  for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) { const k = j * (NX + 1) + i; idx.push(k, k + 1, k + NX + 1, k + 1, k + NX + 2, k + NX + 1); }
+  const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(uv), gl.STATIC_DRAW);
+  const loc = gl.getAttribLocation(prog, 'a_uv'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+  const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(idx), gl.STATIC_DRAW);
+  const U = (n: string) => gl.getUniformLocation(prog, n);
+  const u = { a: U('u_a'), cx: U('u_cx'), pad: U('u_pad'), amp: U('u_amp'), open: U('u_open'), talk: U('u_talk'), ph: U('u_ph'), ph2: U('u_ph2'), head: U('u_head'), mouth: U('u_mouth') };
+  gl.uniform1f(u.a, a); gl.uniform1f(u.cx, m ? m[0] : 0.5); gl.uniform1f(u.pad, pad); gl.uniform2f(u.mouth, m ? m[0] : 0.5, m ? m[1] : 0.1);
+  const tex = gl.createTexture(); let ready = false, dead = false;
+  const img = new Image();
+  img.onload = () => {
+    if (dead) return;
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, 1);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    ready = true;
+  };
+  img.src = src;
+  gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  return {
+    draw: p => {
+      if (!ready || dead) return;
+      gl.viewport(0, 0, canvas.width, canvas.height);
+      gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.uniform1f(u.amp, p.amp); gl.uniform1f(u.open, p.open); gl.uniform1f(u.talk, p.talk);
+      gl.uniform1f(u.ph, p.ph); gl.uniform1f(u.ph2, p.ph2); gl.uniform1f(u.head, p.head);
+      gl.drawElements(gl.TRIANGLES, idx.length, gl.UNSIGNED_SHORT, 0);
+    },
+    dispose: () => { dead = true; setTimeout(() => { if (!canvas.isConnected) gl.getExtension('WEBGL_lose_context')?.loseContext(); }, 50); },
+  };
+}
+
+/** One pose layer: a WebGL canvas (with a plain <img> fallback). Registers its draw function with the parent loop. */
+function WarpImage({ src, a, m, w, h, id, reg }: { src: string; a: number; m?: [number, number, number]; w: number; h: number; id: string; reg: React.MutableRefObject<Record<string, Warp | null>> }) {
+  const cv = useRef<HTMLCanvasElement>(null);
+  const [fallback, setFallback] = useState(false);
+  const PAD = 0.08;
+  useEffect(() => {
+    const c = cv.current; if (!c) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    c.width = Math.max(2, Math.round(w * (1 + 2 * PAD) * dpr)); c.height = Math.max(2, Math.round(h * (1 + 2 * PAD) * dpr));
+    const warp = createWarp(c, src, a, m, PAD);
+    if (!warp) { setFallback(true); return; }
+    reg.current[id] = warp;
+    return () => { warp.dispose(); reg.current[id] = null; };
+  }, [src, a, m, w, h, id, reg]);
+  if (fallback) /* eslint-disable-next-line @next/next/no-img-element */ return <img src={src} alt="" draggable={false} className="h-full w-full select-none object-fill" />;
+  return <canvas key={src} ref={cv} aria-hidden className="pointer-events-none absolute select-none"
+    style={{ left: -w * PAD, top: -h * PAD, width: w * (1 + 2 * PAD), height: h * (1 + 2 * PAD) }} />;
+}
+
 export default function PoseTeacher({ teacherStyle, gesture = 'idle', state = 'idle', className = '', forcePose, forceMouth }: Props) {
   const t = TEACHERS.find(x => teacherStyle.includes(x)) || 'professor';
   const poses = POSES[t];
@@ -67,21 +174,29 @@ export default function PoseTeacher({ teacherStyle, gesture = 'idle', state = 'i
     return () => ro.disconnect();
   }, []);
   const mouthRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const warps = useRef<Record<string, Warp | null>>({});
   const live = useRef<{ state: Avatar3DState; gesture: Avatar3DGesture; forceMouth?: number }>({ state, gesture, forceMouth });
   live.current = { state, gesture, forceMouth };
 
   useEffect(() => {
-    let raf = 0, open = 0, bob = 0;
-    const t0 = performance.now();
+    let raf = 0, open = 0, bob = 0, env = 0, talkAmt = 0, ph = 0, last = performance.now();
+    const t0 = last;
     const tick = () => {
       raf = requestAnimationFrame(tick);
-      const time = (performance.now() - t0) / 1000;
+      const now = performance.now(); const dt = Math.min(0.05, (now - last) / 1000); last = now;
+      const time = (now - t0) / 1000;
       const { state: st, gesture: g, forceMouth: fm } = live.current;
       const sf = getSpeechFrame();
       const target = fm !== undefined ? fm : st === 'speaking' && sf?.active ? Math.max(0, Math.min(1, sf.mouth)) : 0;
       open += (target - open) * 0.45;
       bob += ((st === 'speaking' ? open : 0) - bob) * 0.2;
       const talking = st === 'speaking';
+      env += (open - env) * 0.06;                       // slow speech-energy envelope
+      talkAmt += ((talking ? 1 : 0) - talkAmt) * 0.05;  // fades gestures in/out
+      ph += dt * (1.1 + talkAmt * (1.6 + env * 5));      // gesture rhythm speeds up with the voice
+      const amp = 0.004 + talkAmt * (0.016 + env * 0.03) * (g === 'point' || g === 'write' ? 0.55 : 1);
+      const wp = { amp, open, talk: talkAmt, ph, ph2: ph + 2.2, head: Math.sin(time * 2.3) * talkAmt + Math.sin(time * 0.7) * 0.3 };
+      for (const wk of Object.values(warps.current)) wk?.draw(wp);
       const sway = Math.sin(time * 0.9) * (talking ? 0.9 : 0.45) + (g === 'think' ? 0.6 : 0);
       const breathe = 1 + Math.sin(time * 1.7) * 0.006;
       const shift = Math.sin(time * 0.45) * (talking ? 3 : 1.5);
@@ -90,6 +205,7 @@ export default function PoseTeacher({ teacherStyle, gesture = 'idle', state = 'i
         if (!el) continue;
         const rounded = sf?.rounded ?? 0;
         el.style.opacity = open > 0.06 ? '1' : '0';
+        el.style.marginTop = `${open * 0.55}%`;
         el.style.transform = `translate(-50%, -38%) scaleX(${1 - rounded * 0.3 - open * 0.08}) scaleY(${0.1 + open * 0.78})`;
       }
     };
@@ -109,15 +225,14 @@ export default function PoseTeacher({ teacherStyle, gesture = 'idle', state = 'i
     return (
       <div key={key} className="absolute bottom-0 left-1/2 transition-[opacity,transform] duration-300 ease-out"
         style={{ width: w, height: h, opacity: visible ? 1 : 0, transform: `translateX(-50%) scale(${visible ? 1 : 0.985})` }}>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={poseSrc(t, p)} alt="" draggable={false} className="h-full w-full select-none object-fill" />
+        <WarpImage src={poseSrc(t, p)} a={a} m={info?.m} w={w} h={h} id={key + ':' + p} reg={warps} />
         {info?.m && (
           <div ref={el => { mouthRefs.current[key] = el; }} aria-hidden
             className="pointer-events-none absolute"
             style={{
               left: `${info.m[0] * 100}%`, top: `${info.m[1] * 100}%`, width: `${info.m[2] * 52}%`, aspectRatio: '1.9',
               borderRadius: '45% 45% 55% 55% / 35% 35% 65% 65%',
-              background: 'radial-gradient(ellipse at 50% 30%, #f8f1ee 0 14%, #8a3436 15%, #561a1c 58%, #341010 100%)',
+              background: 'radial-gradient(ellipse at 50% 92%, #c9626a 0 26%, transparent 28%), linear-gradient(to bottom, #f4eeea 0 13%, #4a1517 15% 100%)',
               boxShadow: '0 0 0 1.5px rgba(196,104,104,0.85), 0 0 3px 1px rgba(120,40,40,0.35)',
               opacity: 0, transformOrigin: '50% 38%',
             }} />
