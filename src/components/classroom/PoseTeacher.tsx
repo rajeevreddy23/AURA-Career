@@ -29,7 +29,7 @@ const TEACHERS = ['professor', 'friend', 'simplifier', 'coach', 'expert'];
 /* ---------- WebGL mesh-warp: the pose image is drawn on a grid so arms/hands, head and jaw can move smoothly ---------- */
 const VERT = `
 attribute vec2 a_uv;
-uniform float u_a, u_cx, u_pad, u_amp, u_open, u_talk, u_ph, u_ph2, u_head;
+uniform float u_a, u_cx, u_pad, u_amp, u_open, u_talk, u_ph, u_ph2, u_head, u_leg;
 uniform vec2 u_mouth;
 varying vec2 v_uv;
 void main(){
@@ -47,6 +47,12 @@ void main(){
   float head=(1.0-smoothstep(0.095,0.15,uv.y))*(1.0-smoothstep(0.07,0.12,ax));
   d.y+=head*u_head*0.0035;
   d.x+=head*u_head*0.0022*(1.0-uv.y*6.0);
+  // legs: hips sway, feet step alternately (feet stay planted at the bottom)
+  float legZone=smoothstep(0.56,0.64,uv.y)*(1.0-smoothstep(0.92,0.99,uv.y));
+  d.x+=legZone*u_leg*0.55*sin(u_ph*0.5);
+  float footZone=smoothstep(0.80,0.88,uv.y)*(1.0-smoothstep(0.97,1.0,uv.y));
+  float st=side>0.0?max(0.0,sin(u_ph)):max(0.0,sin(u_ph2));
+  d.y-=footZone*st*u_leg*0.9*smoothstep(0.02,0.08,ax);
   vec2 q=uv-u_mouth; q.x*=u_a;
   float g=exp(-dot(q,q)/(2.0*0.017*0.017));
   d.y+=g*u_open*0.0055;
@@ -61,7 +67,7 @@ varying vec2 v_uv;
 uniform sampler2D u_tex;
 void main(){ gl_FragColor=texture2D(u_tex,v_uv); }`;
 
-interface WarpParams { amp: number; open: number; talk: number; ph: number; ph2: number; head: number }
+interface WarpParams { amp: number; open: number; talk: number; ph: number; ph2: number; head: number; leg: number }
 interface Warp { draw: (p: WarpParams) => void; dispose: () => void }
 
 function createWarp(canvas: HTMLCanvasElement, src: string, a: number, m: [number, number, number] | undefined, pad: number): Warp | null {
@@ -83,7 +89,7 @@ function createWarp(canvas: HTMLCanvasElement, src: string, a: number, m: [numbe
   const loc = gl.getAttribLocation(prog, 'a_uv'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
   const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(idx), gl.STATIC_DRAW);
   const U = (n: string) => gl.getUniformLocation(prog, n);
-  const u = { a: U('u_a'), cx: U('u_cx'), pad: U('u_pad'), amp: U('u_amp'), open: U('u_open'), talk: U('u_talk'), ph: U('u_ph'), ph2: U('u_ph2'), head: U('u_head'), mouth: U('u_mouth') };
+  const u = { a: U('u_a'), cx: U('u_cx'), pad: U('u_pad'), amp: U('u_amp'), open: U('u_open'), talk: U('u_talk'), ph: U('u_ph'), ph2: U('u_ph2'), head: U('u_head'), leg: U('u_leg'), mouth: U('u_mouth') };
   gl.uniform1f(u.a, a); gl.uniform1f(u.cx, m ? m[0] : 0.5); gl.uniform1f(u.pad, pad); gl.uniform2f(u.mouth, m ? m[0] : 0.5, m ? m[1] : 0.1);
   const tex = gl.createTexture(); let ready = false, dead = false;
   const img = new Image();
@@ -106,7 +112,7 @@ function createWarp(canvas: HTMLCanvasElement, src: string, a: number, m: [numbe
       gl.viewport(0, 0, canvas.width, canvas.height);
       gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
       gl.uniform1f(u.amp, p.amp); gl.uniform1f(u.open, p.open); gl.uniform1f(u.talk, p.talk);
-      gl.uniform1f(u.ph, p.ph); gl.uniform1f(u.ph2, p.ph2); gl.uniform1f(u.head, p.head);
+      gl.uniform1f(u.ph, p.ph); gl.uniform1f(u.ph2, p.ph2); gl.uniform1f(u.head, p.head); gl.uniform1f(u.leg, p.leg);
       gl.drawElements(gl.TRIANGLES, idx.length, gl.UNSIGNED_SHORT, 0);
     },
     dispose: () => { dead = true; setTimeout(() => { if (!canvas.isConnected) gl.getExtension('WEBGL_lose_context')?.loseContext(); }, 50); },
@@ -195,7 +201,8 @@ export default function PoseTeacher({ teacherStyle, gesture = 'idle', state = 'i
       talkAmt += ((talking ? 1 : 0) - talkAmt) * 0.05;  // fades gestures in/out
       ph += dt * (1.1 + talkAmt * (1.6 + env * 5));      // gesture rhythm speeds up with the voice
       const amp = 0.004 + talkAmt * (0.016 + env * 0.03) * (g === 'point' || g === 'write' ? 0.55 : 1);
-      const wp = { amp, open, talk: talkAmt, ph, ph2: ph + 2.2, head: Math.sin(time * 2.3) * talkAmt + Math.sin(time * 0.7) * 0.3 };
+      const leg = 0.006 + talkAmt * (0.014 + env * 0.02);
+      const wp = { amp, open, talk: talkAmt, ph, ph2: ph + 3.1, head: Math.sin(time * 2.3) * talkAmt + Math.sin(time * 0.7) * 0.3, leg };
       for (const wk of Object.values(warps.current)) wk?.draw(wp);
       const sway = Math.sin(time * 0.9) * (talking ? 0.9 : 0.45) + (g === 'think' ? 0.6 : 0);
       const breathe = 1 + Math.sin(time * 1.7) * 0.006;
