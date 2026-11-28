@@ -5,6 +5,8 @@ export interface VoiceOption { id: string; name: string; gender: 'male' | 'femal
 export interface SpeechFrame { active: boolean; mouth: number; rounded: number; word: string }
 export interface PlayVoiceOptions {
   text: string; voice?: string; teacherId?: string; speed?: number; pitch?: number;
+  /** App language code from Settings ('en', 'hi', 'te', ...). Non-English uses a voice for that language. */
+  lang?: string;
   gender?: 'male' | 'female'; onStart?: () => void; onEnd?: () => void;
   onError?: (err: unknown) => void; onBoundary?: (word: string, charIndex: number) => void;
 }
@@ -19,6 +21,8 @@ export function sanitizeSpeechText(text: string): string {
 export async function getSupportedVoices(): Promise<VoiceOption[]> {
   return TEACHERS.map(t => ({ id: t.voice, name: t.name, gender: t.gender, language: t.voice.split('-').slice(0, 2).join('-') }));
 }
+const BROWSER_LANG: Record<string, string> = { es: 'es-ES', fr: 'fr-FR', de: 'de-DE', hi: 'hi-IN', te: 'te-IN', ta: 'ta-IN', kn: 'kn-IN', zh: 'zh-CN', ja: 'ja-JP', ar: 'ar-SA', pt: 'pt-BR', ru: 'ru-RU', it: 'it-IT', ko: 'ko-KR' };
+
 export function stopAllVoicePlayback() {
   const stop = activeStop; activeStop = null; stop?.();
   frame = { active: false, mouth: 0, rounded: 0, word: '' };
@@ -84,8 +88,16 @@ export function playAuraVoice(options: PlayVoiceOptions): StopPlaybackHandle {
     const voices = synth.getVoices();
     const preferred = teacher.browserVoices.map(name => voices.find(v => v.name.toLowerCase().includes(name.toLowerCase()))).find(Boolean);
     const genderPattern = teacher.gender === 'female' ? /zira|hazel|samantha|jenny|aria|susan|sonia|karen|female/i : /david|george|guy|ryan|daniel|alex|male/i;
-    utterance.voice = preferred || voices.find(v => /^en/i.test(v.lang) && genderPattern.test(v.name)) || voices.find(v => /^en/i.test(v.lang)) || null;
-    utterance.lang = utterance.voice?.lang || 'en-US'; utterance.rate = speed; utterance.pitch = options.pitch ?? teacher.pitch;
+    const lang = (options.lang || 'en').toLowerCase();
+    if (lang !== 'en') {
+      // Speak the answer with a voice for the selected language, if the device has one
+      const local = voices.filter(v => v.lang.toLowerCase().startsWith(lang));
+      utterance.voice = local.find(v => genderPattern.test(v.name)) || local[0] || null;
+      utterance.lang = utterance.voice?.lang || BROWSER_LANG[lang] || lang;
+    } else {
+      utterance.voice = preferred || voices.find(v => /^en/i.test(v.lang) && genderPattern.test(v.name)) || voices.find(v => /^en/i.test(v.lang)) || null;
+      utterance.lang = utterance.voice?.lang || 'en-US';
+    } utterance.rate = speed; utterance.pitch = options.pitch ?? teacher.pitch;
     utterance.onstart = () => begin();
     utterance.onboundary = e => { if (!cancelled && e.name === 'word') boundary(e.charIndex); };
     utterance.onend = finish;
@@ -95,7 +107,7 @@ export function playAuraVoice(options: PlayVoiceOptions): StopPlaybackHandle {
   (async () => {
     try {
       const res = await fetch('/api/teacher-voice', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, teacherId: teacher.id, speed }),
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, teacherId: teacher.id, speed, lang: options.lang }),
         signal: AbortSignal.any([controller.signal, AbortSignal.timeout(6000)]),
       });
       if (!res.ok) throw new Error('Neural voice unavailable');

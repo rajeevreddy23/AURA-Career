@@ -1,6 +1,7 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect } from 'react';
+import { applyFontSize } from '@/lib/preferences';
 import { AuthProvider } from '@/contexts/AuthContext';
 import { ThemeProvider } from '@/contexts/ThemeContext';
 import { AIProvider } from '@/contexts/AIContext';
@@ -8,6 +9,8 @@ import { LanguageProvider } from '@/contexts/LanguageContext';
 import { Toaster } from 'react-hot-toast';
 
 export const Providers: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  // Text size from Settings applies to every page
+  useEffect(() => { applyFontSize(); }, []);
   return (
     <ThemeProvider>
       <LanguageProvider>

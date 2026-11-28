@@ -574,7 +574,7 @@ export const AnalyzeResume: React.FC<AnalyzeResumeProps> = ({ onNavigateToJobs }
               </div>
               <div>
                 <p className="text-2xl font-extrabold text-foreground">{analysis.job_matches.length}</p>
-                <p className="text-xs text-muted-foreground font-medium">Live Matches</p>
+                <p className="text-xs text-muted-foreground font-medium">Suggested Roles</p>
               </div>
             </div>
           </div>
@@ -687,18 +687,19 @@ export const AnalyzeResume: React.FC<AnalyzeResumeProps> = ({ onNavigateToJobs }
           </div>
 
           {/* Section 5: Top Job Recommendations */}
+          {analysis.job_matches.length > 0 && (
           <div className="rounded-3xl bg-card border border-border shadow-xl p-6 backdrop-blur-xl space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-border">
               <h3 className="text-base font-bold text-foreground flex items-center gap-2">
                 <Briefcase className="h-4 w-4 text-cyan-600 dark:text-cyan-400" />
-                <span>Top Matching Live Job Roles</span>
+                <span>Roles That Fit Your Resume</span>
               </h3>
               {onNavigateToJobs && (
                 <button
                   onClick={onNavigateToJobs}
                   className="text-xs text-purple-600 dark:text-purple-400 hover:text-purple-700 dark:hover:text-purple-300 font-semibold flex items-center gap-1"
                 >
-                  <span>View All In Job Matcher</span>
+                  <span>Find Live Openings</span>
                   <ChevronRight className="h-3.5 w-3.5" />
                 </button>
               )}
@@ -726,7 +727,7 @@ export const AnalyzeResume: React.FC<AnalyzeResumeProps> = ({ onNavigateToJobs }
                       size="sm"
                       className="w-full text-xs border-border hover:bg-muted text-foreground justify-between rounded-xl"
                     >
-                      <span>Explore Matches</span>
+                      <span>Find Openings</span>
                       <ChevronRight className="h-3.5 w-3.5" />
                     </Button>
                   )}
@@ -734,6 +735,7 @@ export const AnalyzeResume: React.FC<AnalyzeResumeProps> = ({ onNavigateToJobs }
               ))}
             </div>
           </div>
+          )}
         </motion.div>
       )}
     </div>

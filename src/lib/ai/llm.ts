@@ -1,10 +1,21 @@
 /**
  * Centralized Multi-Provider LLM Engine for AuraCareer
- * Tiered priority:
- * 1. Google Gemini (gemini-flash-latest, gemini-2.5-flash, gemini-3.5-flash)
- * 2. Groq (openai/gpt-oss-120b, qwen/qwen3.6-27b, openai/gpt-oss-20b)
- * 3. OpenRouter / NVIDIA (google/gemini-2.5-flash, meta-llama/llama-3.3-70b-instruct)
+ * Order everywhere: 1. OpenRouter  2. Google Gemini  3. Groq
+ * Each provider tries its models in the order listed below. /api/health
+ * probes these exact lists, so keep them here as the single source of truth.
  */
+
+export const OPENROUTER_MODELS = [
+  'google/gemini-2.0-flash-lite-001',
+  'meta-llama/llama-3.3-70b-instruct',
+  'qwen/qwen-2.5-coder-32b-instruct',
+];
+
+export function geminiModels(): string[] {
+  return [...(process.env.GEMINI_MODEL ? [process.env.GEMINI_MODEL] : []), 'gemini-flash-latest', 'gemini-2.5-flash'];
+}
+
+export const GROQ_MODELS = ['openai/gpt-oss-120b', 'qwen/qwen3.8-27b', 'groq/compound-mini', 'openai/gpt-oss-20b'];
 
 export interface LLMMessage {
   role: 'system' | 'user' | 'assistant';
@@ -77,11 +88,7 @@ async function callGemini(
   const apiKey = process.env.GEMINI_API_KEY || process.env.NEXT_PUBLIC_GEMINI_API_KEY;
   if (!apiKey) return null;
 
-  const candidateModels = [
-    ...(process.env.GEMINI_MODEL ? [process.env.GEMINI_MODEL] : []),
-    'gemini-flash-latest',
-    'gemini-2.5-flash',
-  ];
+  const candidateModels = geminiModels();
 
   const fullPrompt = systemPrompt ? `${systemPrompt}\n\n${userPrompt}` : userPrompt;
 
@@ -134,12 +141,7 @@ async function callGroq(
   const apiKey = process.env.GROQ_API_KEY;
   if (!apiKey) return null;
 
-  const candidateModels = [
-    { id: 'openai/gpt-oss-120b', maxTok: 4096 },
-    { id: 'qwen/qwen3.8-27b', maxTok: 4096 },
-    { id: 'groq/compound-mini', maxTok: 4096 },
-    { id: 'openai/gpt-oss-20b', maxTok: 4096 },
-  ];
+  const candidateModels = GROQ_MODELS.map(id => ({ id, maxTok: 4096 }));
 
   const safeSystem = systemPrompt.slice(0, 18000);
   const safeUser = userPrompt.slice(0, 8000);
@@ -197,11 +199,7 @@ async function callOpenRouter(
   const apiKey = process.env.OPENROUTER_API_KEY;
   if (!apiKey) return null;
 
-  const candidateModels = [
-    'google/gemini-2.0-flash-lite-001',
-    'meta-llama/llama-3.3-70b-instruct',
-    'qwen/qwen-2.5-coder-32b-instruct',
-  ];
+  const candidateModels = OPENROUTER_MODELS;
 
   const messages = [
     ...(systemPrompt ? [{ role: 'system' as const, content: systemPrompt.slice(0, 18000) }] : []),
@@ -249,7 +247,7 @@ async function callOpenRouter(
 
 /**
  * Generates text using the best available LLM provider
- * Priority: 1. Gemini (Native high-quality) -> 2. Groq (Ultra-fast) -> 3. OpenRouter
+ * Priority: 1. OpenRouter -> 2. Gemini -> 3. Groq
  */
 export async function generateLLMText(
   systemPrompt: string,
@@ -334,37 +332,23 @@ export async function generateStructuredJSON<T>(
 ): Promise<T> {
   const jsonOptions: LLMOptions = { ...options, jsonMode: true, deadlineAt: options.deadlineAt || Date.now() + 40000 };
 
-  // Provider 1: Gemini (Tier 1 - Native JSON Schema validation)
-  try {
-    const geminiText = await callGemini(systemPrompt, userPrompt, jsonOptions);
-    if (geminiText) {
-      const parsed = tryParseOrRecoverJSON<T>(geminiText);
-      if (parsed) return parsed;
+  // Same order as generateLLMText: OpenRouter -> Gemini -> Groq
+  const providers: [string, typeof callOpenRouter][] = [
+    ['OpenRouter', callOpenRouter],
+    ['Gemini', callGemini],
+    ['Groq', callGroq],
+  ];
+  for (const [name, call] of providers) {
+    try {
+      const text = await call(systemPrompt, userPrompt, jsonOptions);
+      if (text) {
+        const parsed = tryParseOrRecoverJSON<T>(text);
+        if (parsed) return parsed;
+        console.warn(`[LLM] ${name} returned text that was not valid JSON`);
+      }
+    } catch (err) {
+      console.warn(`[LLM] ${name} structured generation failed:`, err);
     }
-  } catch (err) {
-    console.warn('[LLM] Gemini structured generation failed:', err);
-  }
-
-  // Provider 2: Groq with JSON Mode (Tier 2 - Fast fallback)
-  try {
-    const groqText = await callGroq(systemPrompt, userPrompt, jsonOptions);
-    if (groqText) {
-      const parsed = tryParseOrRecoverJSON<T>(groqText);
-      if (parsed) return parsed;
-    }
-  } catch (err) {
-    console.warn('[LLM] Groq structured generation failed:', err);
-  }
-
-  // Provider 3: OpenRouter (Tier 3)
-  try {
-    const openRouterText = await callOpenRouter(systemPrompt, userPrompt, jsonOptions);
-    if (openRouterText) {
-      const parsed = tryParseOrRecoverJSON<T>(openRouterText);
-      if (parsed) return parsed;
-    }
-  } catch (err) {
-    console.warn('[LLM] OpenRouter structured generation failed:', err);
   }
 
   // Final fallback

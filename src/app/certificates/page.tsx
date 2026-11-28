@@ -25,10 +25,11 @@ import {
   getUserCourseProgress,
   getUserStudentName,
   saveUserStudentName,
-  issueCredentialForStudent
+  issueCredentialForStudent,
 } from '@/lib/utils/userData';
 import Link from 'next/link';
 import toast from 'react-hot-toast';
+import { copyText } from '@/lib/utils/clipboard';
 
 export default function CertificatesPage() {
   const { user, profile } = useAuth();
@@ -115,9 +116,9 @@ export default function CertificatesPage() {
     window.print();
   };
 
-  const handleCopyVerification = (hash: string) => {
-    navigator.clipboard.writeText(hash);
-    toast.success('Verification ID copied to clipboard!');
+  const handleCopyVerification = async (hash: string) => {
+    if (await copyText(hash)) toast.success('Verification ID copied to clipboard!');
+    else toast.error('Could not copy the verification ID.');
   };
 
   /**
@@ -205,21 +206,18 @@ export default function CertificatesPage() {
   /**
    * Issues a verified credential for this student
    */
-  const handleIssueCredential = (courseId = '1', courseTitle = 'Complete Python & Distributed Systems') => {
-    const newCert = issueCredentialForStudent(
-      courseId,
-      courseTitle,
-      'A+ (Honors)',
-      99,
-      ['System Architecture', 'Distributed Systems', 'Applied AI', 'Microservices'],
-      user?.uid,
-      studentName
-    );
 
+  // Only a finished course (100% progress) can be turned into a certificate.
+  const handleClaimCertificate = (courseId: string, courseTitle: string) => {
+    if (getUserCourseProgress(courseId, user?.uid) < 100) {
+      toast.error('Finish every lesson of this course first.');
+      return;
+    }
+    const newCert = issueCredentialForStudent(courseId, courseTitle, 'Completed', null, [courseTitle.split(' ')[0]], user?.uid, studentName);
     const updated = [newCert, ...certificates.filter((c) => c.id !== newCert.id)];
     setCertificates(updated);
     setSelectedCert(newCert);
-    toast.success(`Official Certificate issued for ${studentName}!`);
+    toast.success(`Certificate issued for ${studentName}`);
   };
 
   // Active translation dictionary for the certificate
@@ -293,13 +291,12 @@ export default function CertificatesPage() {
                 <span>Edit Name</span>
               </button>
 
-              <button
-                onClick={() => handleIssueCredential('1', 'Complete Python & Distributed Systems')}
-                className="px-3.5 py-1.5 bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 text-slate-950 font-bold text-xs rounded-xl shadow-md transition flex items-center space-x-1.5"
+              <Link
+                href="/courses"
+                className="px-5 py-2.5 bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 text-slate-950 font-bold text-xs rounded-xl shadow-lg transition inline-flex items-center gap-2"
               >
-                <Sparkles className="w-3.5 h-3.5" />
-                <span>Issue Verified Credential</span>
-              </button>
+                <Sparkles className="w-4 h-4" /> Start a Course to Earn One
+              </Link>
             </div>
           </div>
         </div>
@@ -320,14 +317,14 @@ export default function CertificatesPage() {
               </div>
               <h3 className="text-lg font-bold text-white">No Certificates Issued Yet</h3>
               <p className="text-sm text-slate-400">
-                Certificates in AuraCareer are individual to your account. Complete your course lessons in the Live Classroom or claim your first verified credential below.
+                Certificates in AuraCareer are individual to your account. A certificate is issued automatically when you finish every lesson of a course in the Live Classroom.
               </p>
-              <button
-                onClick={() => handleIssueCredential('1', 'Complete Python & Distributed Systems')}
+              <Link
+                href="/courses"
                 className="px-5 py-2.5 bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 text-slate-950 font-bold text-xs rounded-xl shadow-lg transition inline-flex items-center gap-2"
               >
-                <Sparkles className="w-4 h-4" /> Issue My First Credential
-              </button>
+                <Sparkles className="w-4 h-4" /> Browse Courses
+              </Link>
             </div>
           ) : (
             <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -447,12 +444,18 @@ export default function CertificatesPage() {
                       <PlayCircle className="w-3.5 h-3.5" /> Continue Course
                     </Link>
 
-                    <button
-                      onClick={() => handleIssueCredential(course.id, course.title)}
-                      className="text-xs text-slate-400 hover:text-amber-300 font-mono transition"
-                    >
-                      Instant Verify
-                    </button>
+                    {progress >= 100 && !certificates.some((c) => c.courseId === course.id) ? (
+                      <button
+                        onClick={() => handleClaimCertificate(course.id, course.title)}
+                        className="text-xs text-amber-300 hover:text-amber-200 font-mono font-bold transition"
+                      >
+                        Claim Certificate
+                      </button>
+                    ) : (
+                      <span className="text-[11px] text-slate-500 font-mono">
+                        {progress >= 100 ? 'Certificate issued' : `${100 - progress}% to certificate`}
+                      </span>
+                    )}
                   </div>
                 </div>
               ))}

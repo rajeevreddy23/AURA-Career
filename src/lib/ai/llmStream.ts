@@ -1,8 +1,9 @@
 /**
- * Streaming counterpart of llm.ts. Tries Gemini → Groq → OpenRouter and yields text chunks as they arrive,
+ * Streaming counterpart of llm.ts. Tries OpenRouter → Gemini → Groq and yields text chunks as they arrive,
  * so the classroom board can fill in live (like ChatGPT) instead of waiting for the full answer.
  */
 import type { LLMOptions } from './llm';
+import { OPENROUTER_MODELS, GROQ_MODELS, geminiModels } from './llm';
 
 async function* sseData(res: Response): AsyncGenerator<string> {
   const reader = res.body!.getReader();
@@ -41,7 +42,7 @@ async function* withFirstChunkTimeout(gen: AsyncGenerator<string>, ms: number): 
 async function* geminiStream(system: string, user: string, o: LLMOptions, signal: AbortSignal): AsyncGenerator<string> {
   const key = process.env.GEMINI_API_KEY || process.env.NEXT_PUBLIC_GEMINI_API_KEY;
   if (!key) throw new Error('no gemini key');
-  const models = [...(process.env.GEMINI_MODEL ? [process.env.GEMINI_MODEL] : []), 'gemini-flash-latest', 'gemini-2.5-flash'];
+  const models = geminiModels();
   let lastErr: unknown;
   for (const model of models) {
     try {
@@ -98,11 +99,11 @@ export async function* streamLLMText(system: string, user: string, options: LLMO
   // OpenRouter first (the latest key), then the older providers as fallbacks
   const providers: Array<() => AsyncGenerator<string>> = [
     () => process.env.OPENROUTER_API_KEY
-      ? openAIStyle('https://openrouter.ai/api/v1/chat/completions', { Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`, 'HTTP-Referer': 'https://auracareer.com', 'X-Title': 'AuraCareer' }, ['google/gemini-2.0-flash-lite-001', 'meta-llama/llama-3.3-70b-instruct'], system, user, options, signal)
+      ? openAIStyle('https://openrouter.ai/api/v1/chat/completions', { Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`, 'HTTP-Referer': 'https://auracareer.com', 'X-Title': 'AuraCareer' }, OPENROUTER_MODELS, system, user, options, signal)
       : (async function* () { throw new Error('no openrouter key'); })(),
     () => geminiStream(system, user, options, signal),
     () => process.env.GROQ_API_KEY
-      ? openAIStyle('https://api.groq.com/openai/v1/chat/completions', { Authorization: `Bearer ${process.env.GROQ_API_KEY}` }, ['openai/gpt-oss-120b', 'openai/gpt-oss-20b'], system, user, options, signal)
+      ? openAIStyle('https://api.groq.com/openai/v1/chat/completions', { Authorization: `Bearer ${process.env.GROQ_API_KEY}` }, GROQ_MODELS, system, user, options, signal)
       : (async function* () { throw new Error('no groq key'); })(),
   ];
   for (const make of providers) {

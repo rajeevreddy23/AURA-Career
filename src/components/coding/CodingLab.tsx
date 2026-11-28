@@ -6,6 +6,9 @@ import { Button } from '@/components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { cn } from '@/lib/utils';
+import ReactMarkdown from 'react-markdown';
+import toast from 'react-hot-toast';
+import { copyText, downloadText } from '@/lib/utils/clipboard';
 import {
   Play, RotateCcw, Download, Copy, Check, ChevronDown,
   Loader2, AlertCircle, Terminal, Brain
@@ -369,68 +372,42 @@ export const CodingLab: React.FC<CodingLabProps> = ({
     }
   }, [code, selectedLang]);
 
-  const copyCode = useCallback(() => {
-    navigator.clipboard.writeText(code);
+  const copyCode = useCallback(async () => {
+    if (!(await copyText(code))) { toast.error('Could not copy the code.'); return; }
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   }, [code]);
 
+  const downloadCode = useCallback(() => {
+    const ext: Record<string, string> = { python: 'py', javascript: 'js', typescript: 'ts', html: 'html', css: 'css', java: 'java', cpp: 'cpp', go: 'go', rust: 'rs', sql: 'sql' };
+    const name = selectedLang === 'java' ? 'Main.java' : `main.${ext[selectedLang] || 'txt'}`;
+    downloadText(name, code);
+    toast.success(`Downloaded ${name}`);
+  }, [code, selectedLang]);
+
   const resetCode = useCallback(() => {
-    setCode(lang.defaultCode);
+    // Back to the starter code for the language that is selected now
+    const current = SUPPORTED_LANGUAGES.find(l => l.id === selectedLang) || lang;
+    setCode(initialCode && selectedLang === language ? initialCode : current.defaultCode);
     setOutput('');
-  }, [lang]);
+    setPreviewDoc('');
+  }, [lang, selectedLang, initialCode, language]);
 
   const getAISuggestion = useCallback(async () => {
+    if (!code.trim()) { toast.error('Write some code first.'); return; }
     setShowAIPanel(true);
     setAISuggestion('Analyzing your code...');
     try {
-      const res = await fetch('/api/v1/agents/public/ask', {
+      const res = await fetch('/api/explain-code', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          prompt: `Explain this ${selectedLang} code line by line:\n\`\`\`${selectedLang}\n${code}\n\`\`\`\n\nExplain what each part does, the key concepts, and how it works.`,
-          system_prompt: 'You are an expert coding instructor. Explain code clearly with line-by-line breakdowns.',
-        }),
+        body: JSON.stringify({ code, language: selectedLang }),
       });
-      const data = await res.json();
-      const responseText = data?.data?.response || '';
-      if (responseText) {
-        setAISuggestion(responseText);
-        return;
-      }
-      throw new Error('Empty response');
+      const data = await res.json().catch(() => null);
+      if (res.ok && data?.explanation) { setAISuggestion(data.explanation); return; }
+      setAISuggestion(`**Could not get an explanation.** ${data?.error || 'The AI service did not respond.'} Click **AI Explain** to try again.`);
     } catch {
-      // High-fidelity fallback code explanation generator (offline-proof)
-      const lines = code.split('\n');
-      const breakdowns: string[] = [];
-      breakdowns.push(`### Code Breakdown (${selectedLang.toUpperCase()})\n`);
-      
-      lines.forEach((line, i) => {
-        const trimmed = line.trim();
-        if (!trimmed) return;
-        
-        let desc = "Executes program statement";
-        if (trimmed.startsWith('#') || trimmed.startsWith('//')) {
-          desc = "Comments detailing program intentions";
-        } else if (trimmed.includes('print(') || trimmed.includes('console.log(')) {
-          desc = "Prints variables or string details to user output screens";
-        } else if (trimmed.startsWith('def ') || trimmed.startsWith('function ')) {
-          desc = "Defines a reusable code logic function block";
-        } else if (trimmed.startsWith('import ') || trimmed.startsWith('const ') && trimmed.includes('require(')) {
-          desc = "Includes core dependencies or library references";
-        } else if (trimmed.includes('=')) {
-          desc = "Saves code evaluation values to stored variables";
-        } else if (trimmed.startsWith('for ') || trimmed.startsWith('while ')) {
-          desc = "Repeats program commands across collections or indexes";
-        } else if (trimmed.startsWith('if ') || trimmed.startsWith('else ')) {
-          desc = "Tests matching conditions to branch program paths";
-        }
-        
-        breakdowns.push(`* **Line ${i + 1}:** \`${trimmed}\` ➡️ *${desc}*`);
-      });
-      
-      breakdowns.push(`\n\n> [!NOTE]\n> Running in Offline Fallback Mode. Start the local Python backend API server or specify API endpoints to receive deeper LLM breakdowns.`);
-      setAISuggestion(breakdowns.join('\n'));
+      setAISuggestion('**Could not reach the AI service.** Check your connection and click **AI Explain** again.');
     }
   }, [code, selectedLang]);
 
@@ -454,13 +431,13 @@ export const CodingLab: React.FC<CodingLabProps> = ({
           <Badge variant="default" size="sm">Read-Write</Badge>
         </div>
         <div className="flex items-center gap-1">
-          <Button variant="ghost" size="icon" onClick={copyCode}>
+          <Button variant="ghost" size="icon" onClick={copyCode} aria-label="Copy code" title="Copy code">
             {copied ? <Check className="h-4 w-4 text-green-500" /> : <Copy className="h-4 w-4" />}
           </Button>
-          <Button variant="ghost" size="icon" onClick={resetCode}>
+          <Button variant="ghost" size="icon" onClick={resetCode} aria-label="Reset code" title="Reset to starter code">
             <RotateCcw className="h-4 w-4" />
           </Button>
-          <Button variant="ghost" size="icon">
+          <Button variant="ghost" size="icon" onClick={downloadCode} aria-label="Download code" title="Download code">
             <Download className="h-4 w-4" />
           </Button>
           {showAI && (
@@ -569,7 +546,9 @@ export const CodingLab: React.FC<CodingLabProps> = ({
                 </span>
                 <Button variant="ghost" size="sm" onClick={() => setShowAIPanel(false)}>Close</Button>
               </div>
-              <p className="text-sm text-muted-foreground whitespace-pre-wrap">{aiSuggestion}</p>
+              <div className="max-h-72 overflow-y-auto text-sm leading-relaxed [&_p]:my-1.5 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_li]:my-0.5 [&_strong]:font-semibold [&_h1]:font-bold [&_h2]:font-bold [&_h3]:font-semibold [&_code]:rounded [&_code]:bg-muted [&_code]:px-1 [&_code]:font-mono [&_code]:text-xs [&_pre]:my-2 [&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:bg-black/40 [&_pre]:p-3 [&_pre_code]:bg-transparent">
+                <ReactMarkdown>{aiSuggestion}</ReactMarkdown>
+              </div>
             </div>
           )}
         </div>

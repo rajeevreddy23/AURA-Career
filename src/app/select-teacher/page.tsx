@@ -23,6 +23,8 @@ function SelectTeacherInner() {
   const [selected, setSelected] = useState<string>('professor');
   const [speaking, setSpeaking] = useState(false);
   React.useEffect(() => () => stopAllVoicePlayback(), []);
+  // Start on the teacher chosen last time (or in Settings)
+  React.useEffect(() => { const t = localStorage.getItem('aura_teacher'); if (t && TEACHERS.some(x => x.id === t)) setSelected(t); }, []);
 
   const course = courseId ? MOCK_COURSES.find(c => c.id === courseId) : null;
   const teacher = getTeacher(selected);

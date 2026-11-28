@@ -3,7 +3,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { APP_NAME } from '@/lib/constants';
-import { Sparkles, Github, Twitter, Linkedin, Mail, Heart } from 'lucide-react';
+import { Sparkles, Github, Mail, Heart } from 'lucide-react';
 
 const footerLinks = [
   {
@@ -21,16 +21,15 @@ const footerLinks = [
     links: [
       { label: 'Help Center', href: '/help' },
       { label: 'Community', href: '/community' },
-      { label: 'Blog', href: '/blog' },
       { label: 'Documentation', href: '/docs' },
-      { label: 'API Reference', href: '/api' },
+      { label: 'API Reference', href: '/api-reference' },
+      { label: 'Search', href: '/search' },
     ],
   },
   {
     title: 'Company',
     links: [
       { label: 'About Us', href: '/about' },
-      { label: 'Careers', href: '/careers' },
       { label: 'Privacy Policy', href: '/privacy' },
       { label: 'Terms of Service', href: '/terms' },
       { label: 'Contact', href: '/contact' },
@@ -56,22 +55,14 @@ export const Footer: React.FC = () => {
               that teaches like a real human instructor.
             </p>
             <div className="flex items-center gap-3">
-              <a href="https://github.com" target="_blank" rel="noopener noreferrer"
+              <a href="https://github.com/rajeevreddy23/AURA-Career" target="_blank" rel="noopener noreferrer" aria-label="AuraCareer on GitHub"
                 className="h-9 w-9 rounded-lg border border-border flex items-center justify-center text-muted-foreground hover:text-foreground hover:border-primary/50 transition-colors">
                 <Github className="h-4 w-4" />
               </a>
-              <a href="https://twitter.com" target="_blank" rel="noopener noreferrer"
-                className="h-9 w-9 rounded-lg border border-border flex items-center justify-center text-muted-foreground hover:text-foreground hover:border-primary/50 transition-colors">
-                <Twitter className="h-4 w-4" />
-              </a>
-              <a href="https://linkedin.com" target="_blank" rel="noopener noreferrer"
-                className="h-9 w-9 rounded-lg border border-border flex items-center justify-center text-muted-foreground hover:text-foreground hover:border-primary/50 transition-colors">
-                <Linkedin className="h-4 w-4" />
-              </a>
-              <a href="mailto:hello@uralearn.com"
+              <Link href="/contact" aria-label="Contact us"
                 className="h-9 w-9 rounded-lg border border-border flex items-center justify-center text-muted-foreground hover:text-foreground hover:border-primary/50 transition-colors">
                 <Mail className="h-4 w-4" />
-              </a>
+              </Link>
             </div>
           </div>
 
@@ -98,7 +89,7 @@ export const Footer: React.FC = () => {
         {/* Bottom */}
         <div className="mt-12 pt-8 border-t border-border flex flex-col sm:flex-row items-center justify-between gap-4">
           <p className="text-sm text-muted-foreground flex items-center gap-1">
-            &copy; {new Date().getFullYear()} {APP_NAME}. Made with <Heart className="h-3 w-3 text-red-500 fill-red-500" /> for learners worldwide.
+            &copy; {new Date().getFullYear()} {APP_NAME}. Made with <Heart className="h-3 w-3 text-red-500 fill-red-500" aria-label="love" /> for learners worldwide.
           </p>
           <div className="flex items-center gap-4 text-sm text-muted-foreground">
             <Link href="/privacy" className="hover:text-foreground transition-colors">Privacy</Link>

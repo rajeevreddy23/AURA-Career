@@ -7,6 +7,8 @@ import { Sparkles, Copy, Check, Download, RefreshCw, X, FileText, Send, Building
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/Card';
+import { copyText } from '@/lib/utils/clipboard';
+import toast from 'react-hot-toast';
 
 interface CoverLetterGeneratorProps {
   isOpen: boolean;
@@ -53,6 +55,7 @@ export const CoverLetterGenerator: React.FC<CoverLetterGeneratorProps> = ({
       const data = await res.json();
       if (data.success && data.coverLetter) {
         setCoverLetter(data.coverLetter);
+        if (data.source === 'template') toast('The AI writer was unavailable, so this is a basic template. Edit it before sending, or try again.', { icon: '⚠️', duration: 7000 });
         logUserActivity({ type: 'cover-letter', title: `Cover letter: ${jobTitle}${company ? ` at ${company}` : ''}`, xp: 15 });
       } else {
         setError(data.error || 'Failed to generate cover letter');
@@ -70,9 +73,9 @@ export const CoverLetterGenerator: React.FC<CoverLetterGeneratorProps> = ({
     }
   }, [isOpen, jobTitle]);
 
-  const handleCopy = () => {
+  const handleCopy = async () => {
     if (!coverLetter) return;
-    navigator.clipboard.writeText(coverLetter);
+    if (!(await copyText(coverLetter))) return;
     setCopied(true);
     setTimeout(() => setCopied(false), 2500);
   };

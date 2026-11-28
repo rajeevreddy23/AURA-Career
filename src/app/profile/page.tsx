@@ -1,5 +1,7 @@
 'use client';
 
+import Link from 'next/link';
+
 import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { Navbar } from '@/components/layout/Navbar';
@@ -28,34 +30,36 @@ export default function ProfilePage() {
     dailyStreak: 0,
   });
 
-  const [userBio, setUserBio] = useState('Passionate learner exploring AI and modern software engineering.');
-  const [userLocation, setUserLocation] = useState('Online Campus');
-  const [userWebsite, setUserWebsite] = useState('https://auracareer.com');
+  const [userBio, setUserBio] = useState('');
+  const [userLocation, setUserLocation] = useState('');
+  const [userWebsite, setUserWebsite] = useState('');
 
   useEffect(() => {
     const stats = getUserStats(user?.uid);
     setUserStats(stats);
 
-    if (user?.uid) {
-      try {
-        const savedBio = localStorage.getItem(getUserStorageKey('bio', user.uid));
-        const savedLoc = localStorage.getItem(getUserStorageKey('location', user.uid));
-        const savedWeb = localStorage.getItem(getUserStorageKey('website', user.uid));
-        if (savedBio) setUserBio(savedBio);
-        if (savedLoc) setUserLocation(savedLoc);
-        if (savedWeb) setUserWebsite(savedWeb);
-      } catch {}
-    }
+    // Saved per account (or for the guest profile when signed out)
+    try {
+      setUserBio(localStorage.getItem(getUserStorageKey('bio', user?.uid)) || '');
+      setUserLocation(localStorage.getItem(getUserStorageKey('location', user?.uid)) || '');
+      setUserWebsite(localStorage.getItem(getUserStorageKey('website', user?.uid)) || '');
+    } catch {}
   }, [user]);
 
   const handleSaveProfile = () => {
-    if (user?.uid) {
-      localStorage.setItem(getUserStorageKey('bio', user.uid), userBio);
-      localStorage.setItem(getUserStorageKey('location', user.uid), userLocation);
-      localStorage.setItem(getUserStorageKey('website', user.uid), userWebsite);
+    let site = userWebsite.trim();
+    if (site && !/^https?:\/\//i.test(site)) site = `https://${site}`;
+    if (site) { try { new URL(site); } catch { toast.error('That website address is not valid.'); return; } }
+    try {
+      localStorage.setItem(getUserStorageKey('bio', user?.uid), userBio.trim());
+      localStorage.setItem(getUserStorageKey('location', user?.uid), userLocation.trim());
+      localStorage.setItem(getUserStorageKey('website', user?.uid), site);
+      setUserWebsite(site);
+      setIsEditing(false);
+      toast.success(user ? 'Profile saved' : 'Profile saved in this browser. Log in to keep it with your account.');
+    } catch {
+      toast.error('Could not save your profile.');
     }
-    setIsEditing(false);
-    toast.success('Profile details updated successfully!');
   };
 
   const stats = [
@@ -88,7 +92,7 @@ export default function ProfilePage() {
                         UID: {user?.uid ? user.uid.slice(0, 8) : 'GUEST'}
                       </Badge>
                     </div>
-                    <p className="text-muted-foreground">{user?.email || profile?.email || 'student@auracareer.com'}</p>
+                    <p className="text-muted-foreground">{user?.email || profile?.email || 'Not signed in'}</p>
                     <div className="flex items-center gap-4 mt-2 text-sm text-muted-foreground">
                       <span className="flex items-center gap-1">
                         <Calendar className="h-3.5 w-3.5" />
@@ -145,7 +149,8 @@ export default function ProfilePage() {
                         <div>
                           <label className="text-xs font-semibold text-muted-foreground block mb-1">Portfolio / Website</label>
                           <input
-                            type="text"
+                            type="url"
+                            placeholder="https://github.com/you"
                             value={userWebsite}
                             onChange={(e) => setUserWebsite(e.target.value)}
                             className="w-full px-3 py-2 bg-background border border-border rounded-xl text-sm focus:outline-none focus:border-primary"
@@ -154,13 +159,20 @@ export default function ProfilePage() {
                       </>
                     ) : (
                       <>
-                        <p className="text-sm text-muted-foreground leading-relaxed">{userBio}</p>
-                        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                          <MapPin className="h-4 w-4 text-primary" /> {userLocation}
-                        </div>
-                        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                          <Globe className="h-4 w-4 text-primary" /> {userWebsite}
-                        </div>
+                        {!userBio && !userLocation && !userWebsite && (
+                          <p className="text-sm text-muted-foreground">Add a short bio, your location and a portfolio link. Click <strong>Edit Profile</strong>.</p>
+                        )}
+                        {userBio && <p className="text-sm text-muted-foreground leading-relaxed whitespace-pre-wrap">{userBio}</p>}
+                        {userLocation && (
+                          <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                            <MapPin className="h-4 w-4 text-primary" /> {userLocation}
+                          </div>
+                        )}
+                        {userWebsite && (
+                          <a href={userWebsite} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-sm text-primary hover:underline break-all">
+                            <Globe className="h-4 w-4 shrink-0" /> {userWebsite.replace(/^https?:\/\//, '')}
+                          </a>
+                        )}
                       </>
                     )}
                   </CardContent>
@@ -179,7 +191,7 @@ export default function ProfilePage() {
                     ) : (
                       <div className="flex items-center gap-3 p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-300 text-sm">
                         <ShieldCheck className="h-5 w-5 text-amber-400 shrink-0" />
-                        <span>You have {userStats.completedCount} cryptographically verified certificates registered under your account.</span>
+                        <span>You have earned {userStats.completedCount} certificate{userStats.completedCount === 1 ? '' : 's'}. <Link href="/certificates" className="underline">View them</Link>.</span>
                       </div>
                     )}
                   </CardContent>

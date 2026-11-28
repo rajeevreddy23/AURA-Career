@@ -9,12 +9,12 @@ import { Footer } from '@/components/layout/Footer';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
-import { MOCK_COURSES } from '@/lib/constants';
+import { MOCK_COURSES, findCourse } from '@/lib/constants';
 import { getCourseSyllabus } from '@/lib/constants/syllabi';
 import { formatDuration, formatNumber } from '@/lib/utils';
 import { useAuth } from '@/contexts/AuthContext';
 import { useAppStore } from '@/contexts/StoreContext';
-import { saveUserEnrollment, saveUserCourseProgress } from '@/lib/utils/userData';
+import { saveUserEnrollment, saveUserCourseProgress, getUserEnrollments } from '@/lib/utils/userData';
 import toast from 'react-hot-toast';
 import {
   Play,
@@ -37,6 +37,7 @@ import {
   X,
   GraduationCap,
 } from 'lucide-react';
+import { copyText } from '@/lib/utils/clipboard';
 
 export default function CourseDetailPage() {
   const params = useParams();
@@ -45,7 +46,8 @@ export default function CourseDetailPage() {
   const { setCourseProgress } = useAppStore();
 
   const courseId = (params.courseId as string) || '1';
-  const course = MOCK_COURSES.find((c) => c.id === courseId) || MOCK_COURSES[0];
+  const foundCourse = findCourse(courseId);
+  const course = foundCourse || MOCK_COURSES[0];
   const syllabus = getCourseSyllabus(course.id);
 
   // State
@@ -63,31 +65,48 @@ export default function CourseDetailPage() {
   };
 
   const handleEnrollAndStart = (level = selectedLevel) => {
-    // Persist enrollment choice in user-scoped storage
+    // Re-entering a course at the same level keeps the student's progress
+    const existing = getUserEnrollments(user?.uid)[course.id];
+    const resume = existing && existing.level === level;
+    const progress = resume ? existing.progress || 0 : 0;
     saveUserEnrollment(
       course.id,
       {
         courseId: course.id,
         courseTitle: course.title,
         level,
-        enrolledAt: new Date().toISOString(),
-        currentModuleIndex: 0,
-        currentSlideIndex: 0,
-        progress: 0,
+        enrolledAt: resume && existing.enrolledAt ? existing.enrolledAt : new Date().toISOString(),
+        currentModuleIndex: resume ? existing.currentModuleIndex || 0 : 0,
+        currentSlideIndex: resume ? existing.currentSlideIndex || 0 : 0,
+        progress,
       },
       user?.uid
     );
-    saveUserCourseProgress(course.id, 0, user?.uid);
+    if (!resume) saveUserCourseProgress(course.id, 0, user?.uid);
 
     // Also set active course pointer
     localStorage.setItem('aura_last_course_id', course.id);
     localStorage.setItem('aura_last_level', level);
-    setCourseProgress(course.id, 0);
+    setCourseProgress(course.id, progress);
 
-    toast.success(`Enrolled in "${course.title}" at ${level.toUpperCase()} level!`);
+    toast.success(resume ? `Continuing "${course.title}" (${progress}% done)` : `Enrolled in "${course.title}" at ${level.toUpperCase()} level!`);
     setShowLevelModal(false);
     router.push(`/classroom?courseId=${course.id}&level=${level}`);
   };
+
+  if (!foundCourse) {
+    return (
+      <main className="min-h-screen bg-background">
+        <Navbar />
+        <div className="pt-32 pb-20 max-w-xl mx-auto px-4 text-center space-y-4">
+          <h1 className="text-3xl font-bold">Course not found</h1>
+          <p className="text-muted-foreground">There is no course called &ldquo;{courseId}&rdquo;. It may have been renamed.</p>
+          <Link href="/courses" className="inline-flex px-5 py-2.5 rounded-xl bg-primary text-primary-foreground font-medium">Browse all courses</Link>
+        </div>
+        <Footer />
+      </main>
+    );
+  }
 
   return (
     <main className="min-h-screen bg-background">
@@ -159,10 +178,11 @@ export default function CourseDetailPage() {
                   <Button
                     variant="outline"
                     size="icon"
-                    onClick={() => {
-                      navigator.clipboard.writeText(window.location.href);
-                      toast.success('Course link copied!');
+                    onClick={async () => {
+                      if (await copyText(window.location.href)) toast.success('Course link copied!');
+                      else toast.error('Could not copy. Copy the link from the address bar.');
                     }}
+                    aria-label="Copy course link"
                   >
                     <Share2 className="h-4 w-4" />
                   </Button>

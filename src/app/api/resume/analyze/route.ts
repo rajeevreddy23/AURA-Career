@@ -83,8 +83,8 @@ Return ONLY a JSON object with this exact JSON structure (no markdown tags, no w
   ],
   "job_matches": [
     {
-      "title": "Job Title",
-      "company": "Company Name",
+      "title": "Job title this resume fits",
+      "company": "Kind of employer that hires for it, e.g. 'Fintech startups' or 'IT services firms' (never a specific company name)",
       "location": "City, Country or Remote",
       "match_pct": number (0-100)
     }
@@ -113,33 +113,45 @@ Return ONLY a JSON object with this exact JSON structure (no markdown tags, no w
 }
 
 function generateFallbackAnalysis(text: string, targetRole?: string, jobDesc?: string) {
+  // Basic, deterministic keyword check used only when the AI analysis is unavailable.
+  // It reports exactly what it finds and never invents keywords or job matches.
   const textLower = text.toLowerCase();
-  const keywordsBank = [
+  const jdWords = (jobDesc || '').match(/[A-Za-z][A-Za-z+#.]{1,20}/g) || [];
+  const keywordsBank = Array.from(new Set([
     "Python", "JavaScript", "React", "Node.js", "TypeScript", "SQL", "PostgreSQL",
     "MongoDB", "REST API", "Docker", "AWS", "Git", "CI/CD", "Agile", "Data Analysis",
-    "Machine Learning", "Kubernetes", "GraphQL", "Tailwind CSS", "Redux", "System Design"
-  ];
+    "Machine Learning", "Kubernetes", "GraphQL", "Tailwind CSS", "Redux", "System Design",
+    ...jdWords.filter(w => /^[A-Z]/.test(w) && w.length > 2).slice(0, 15),
+  ]));
 
-  const matched = keywordsBank.filter(kw => textLower.includes(kw.toLowerCase()));
-  const missing = keywordsBank.filter(kw => !textLower.includes(kw.toLowerCase()));
+  const has = (kw: string) => textLower.includes(kw.toLowerCase());
+  const matched = keywordsBank.filter(has);
+  const missing = keywordsBank.filter(kw => !has(kw));
 
-  const matchedKw = matched.slice(0, 8);
-  const partialKw = missing.slice(0, 3);
-  const missingKw = missing.slice(3, 8);
+  const sections = ['experience', 'education', 'skills', 'project'].filter(h => textLower.includes(h));
+  const hasNumbers = /\d+\s?%|\$\s?\d|\d{2,}\+?\s(users|customers|requests|ms|hours)/i.test(text);
+  const words = text.split(/\s+/).filter(Boolean).length;
 
-  const formatScore = Math.min(95, 60 + (text.length > 500 ? 25 : 10));
-  const relevanceScore = Math.min(90, 50 + (matched.length * 4));
-  const keywordScore = Math.round((matchedKw.length / (matchedKw.length + missingKw.length)) * 100);
-  const skillsScore = Math.min(92, 55 + matched.length * 3);
-  const experienceScore = textLower.includes('experience') || textLower.includes('worked') ? 85 : 65;
+  const formatScore = Math.min(95, 50 + sections.length * 10 + (words > 250 && words < 1100 ? 5 : 0));
+  const keywordScore = Math.round((matched.length / Math.max(1, keywordsBank.length)) * 100);
+  const relevanceScore = Math.min(90, 40 + matched.length * 5);
+  const skillsScore = Math.min(92, 45 + matched.length * 4);
+  const experienceScore = textLower.includes('experience') || textLower.includes('intern') ? (hasNumbers ? 80 : 65) : 50;
 
   const atsScore = Math.round((formatScore + relevanceScore + keywordScore + skillsScore + experienceScore) / 5);
   const verdict = atsScore >= 80 ? "Excellent" : atsScore >= 60 ? "Good" : "Needs Work";
 
+  const tips = [
+    !hasNumbers && { title: "Add numbers to your achievements", detail: "None of your bullets show a measurable result. Add figures such as users served, time saved, or accuracy reached.", section: "Experience" },
+    missing.length > 0 && { title: "Cover more of the role's keywords", detail: `Not found in your resume: ${missing.slice(0, 6).join(', ')}. Add the ones you genuinely have.`, section: "Skills" },
+    sections.length < 4 && { title: "Use standard section headings", detail: `Found: ${sections.join(', ') || 'none'}. ATS parsers look for Experience, Education, Skills and Projects.`, section: "Formatting" },
+    (words < 250 || words > 1100) && { title: words < 250 ? "Add more detail" : "Shorten your resume", detail: `Your resume has about ${words} words. Aim for roughly 350–800 for one to two pages.`, section: "Formatting" },
+  ].filter(Boolean);
+
   return {
     ats_score: atsScore,
     ats_verdict: verdict,
-    takeaway: `Your resume demonstrates strong technical foundations for ${targetRole || 'Software Engineering'} roles with good layout structure.`,
+    takeaway: `Basic keyword check (the AI analysis was unavailable): ${matched.length} of ${keywordsBank.length} common ${targetRole ? `${targetRole} ` : ''}keywords found. Try again for a full AI review.`,
     score_breakdown: {
       format_structure: formatScore,
       content_relevance: relevanceScore,
@@ -147,35 +159,10 @@ function generateFallbackAnalysis(text: string, targetRole?: string, jobDesc?: s
       skills: skillsScore,
       experience: experienceScore
     },
-    matched_keywords: matchedKw.length > 0 ? matchedKw : ["Python", "JavaScript", "Git", "SQL"],
-    partially_matched_keywords: partialKw.length > 0 ? partialKw : ["Docker", "CI/CD"],
-    missing_keywords: missingKw.length > 0 ? missingKw : ["AWS", "Kubernetes", "System Design"],
-    improvement_tips: [
-      {
-        title: "Add more metrics and achievements",
-        detail: "Quantify your contributions with specific performance metrics and business impact numbers.",
-        section: "Experience"
-      },
-      {
-        title: "Include missing cloud keywords",
-        detail: "Incorporate targeted cloud and deployment keywords like AWS or Docker to pass keyword filters.",
-        section: "Skills"
-      },
-      {
-        title: "Refine summary section",
-        detail: "Make your professional summary concise, focused on your target role, and keyword-rich.",
-        section: "Summary"
-      },
-      {
-        title: "Standardize section headings",
-        detail: "Ensure standard headers such as Experience, Education, and Skills are used for optimal ATS parsing.",
-        section: "Formatting"
-      }
-    ],
-    job_matches: [
-      { title: targetRole || "Full Stack Developer", company: "TechCorp Global", location: "Bangalore, India", match_pct: atsScore },
-      { title: "Senior Software Engineer", company: "InnovateLabs", location: "Hyderabad, India", match_pct: Math.max(70, atsScore - 5) },
-      { title: "Frontend Engineer", company: "CloudScale", location: "Remote", match_pct: Math.max(65, atsScore - 8) }
-    ]
+    matched_keywords: matched.slice(0, 12),
+    partially_matched_keywords: [],
+    missing_keywords: missing.slice(0, 10),
+    improvement_tips: tips,
+    job_matches: [],
   };
 }

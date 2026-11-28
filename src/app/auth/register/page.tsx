@@ -7,7 +7,7 @@ import { motion } from 'framer-motion';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/Card';
-import { registerWithEmail, loginWithGoogle, loginWithGithub } from '@/lib/firebase/auth';
+import { registerWithEmail, loginWithGoogle, loginWithGithub, authErrorMessage } from '@/lib/firebase/auth';
 import { useAuth } from '@/contexts/AuthContext';
 import { Navbar } from '@/components/layout/Navbar';
 import { Footer } from '@/components/layout/Footer';
@@ -39,8 +39,8 @@ export default function RegisterPage() {
       await loginWithGoogle();
       toast.success('Signed in with Google');
       router.push('/dashboard');
-    } catch {
-      toast.error('Google sign-in failed');
+    } catch (error) {
+      toast.error(authErrorMessage(error, 'Google sign-in failed.'));
     }
   };
 
@@ -49,8 +49,8 @@ export default function RegisterPage() {
       await loginWithGithub();
       toast.success('Signed in with GitHub');
       router.push('/dashboard');
-    } catch {
-      toast.error('GitHub sign-in failed');
+    } catch (error) {
+      toast.error(authErrorMessage(error, 'GitHub sign-in failed.'));
     }
   };
 
@@ -71,8 +71,7 @@ export default function RegisterPage() {
       toast.success('Account created! Check your email for verification.');
       router.push('/dashboard');
     } catch (error: unknown) {
-      const err = error as { message?: string };
-      toast.error(err.message || 'Registration failed');
+      toast.error(authErrorMessage(error, 'Registration failed. Please try again.'));
     } finally {
       setIsLoading(false);
     }

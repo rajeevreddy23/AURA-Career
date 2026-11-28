@@ -2,7 +2,8 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
+import type { SearchResult } from '@/lib/search';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTheme } from '@/contexts/ThemeContext';
@@ -34,6 +35,43 @@ export const Navbar: React.FC = () => {
 
   const pathname = usePathname();
   const { user, profile, logout } = useAuth();
+  const router = useRouter();
+  const [quickResults, setQuickResults] = useState<SearchResult[]>([]);
+  useEffect(() => {
+    const q = searchQuery.trim();
+    if (!q) { setQuickResults([]); return; }
+    let live = true;
+    // the index holds every lesson, so load it only once someone types
+    import('@/lib/search').then(({ search }) => { if (live) setQuickResults(search(q, { limit: 6, uid: user?.uid })); });
+    return () => { live = false; };
+  }, [searchQuery, user?.uid]);
+  const submitSearch = () => {
+    const q = searchQuery.trim();
+    setIsSearchOpen(false);
+    router.push(q ? `/search?q=${encodeURIComponent(q)}` : '/search');
+  };
+
+  // Ctrl/Cmd+K opens search, Esc closes it
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setIsSearchOpen(true); }
+      else if (e.key === 'Escape') { setIsSearchOpen(false); setIsProfileOpen(false); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+  useEffect(() => { setIsSearchOpen(false); }, [pathname]);
+
+  // Unread dot on the bell reflects real notifications
+  const [unread, setUnread] = useState(0);
+  useEffect(() => {
+    let live = true;
+    const update = () => import('@/lib/notifications').then(m => { if (live) setUnread(m.unreadNotificationCount(user?.uid)); }).catch(() => {});
+    update();
+    const evs = ['aura:notifications', 'aura:activity', 'aura:prefs'];
+    evs.forEach(e => window.addEventListener(e, update));
+    return () => { live = false; evs.forEach(e => window.removeEventListener(e, update)); };
+  }, [user?.uid, pathname]);
   const { theme, setTheme, resolvedTheme } = useTheme();
 
   useEffect(() => {
@@ -127,7 +165,7 @@ export const Navbar: React.FC = () => {
                     title="Notifications"
                   >
                     <Bell className="h-4 w-4" />
-                    <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-primary" />
+                    {unread > 0 && <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-primary" aria-label={`${unread} unread notifications`} />}
                   </Link>
 
                   {/* Profile Dropdown */}
@@ -276,6 +314,8 @@ export const Navbar: React.FC = () => {
                   placeholder="Search courses, lessons, concepts..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === 'Enter') submitSearch(); }}
+                  aria-label="Search"
                   className="flex-1 bg-transparent border-none outline-none text-base placeholder:text-muted-foreground"
                   autoFocus
                 />
@@ -284,21 +324,38 @@ export const Navbar: React.FC = () => {
                 </kbd>
               </div>
               <div className="p-2 max-h-80 overflow-y-auto">
-                <div className="px-3 py-2 text-xs font-medium text-muted-foreground">Quick Links</div>
-                {[
-                  { icon: BookOpen, label: 'Python Programming', href: '/courses/python' },
-                  { icon: BookOpen, label: 'Deep Learning', href: '/courses/deep-learning' },
-                  { icon: BookOpen, label: 'Web Development', href: '/courses/web-development' },
-                ].map((item) => (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    className="flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-accent transition-colors"
-                  >
-                    <item.icon className="h-4 w-4 text-muted-foreground" />
-                    <span className="text-sm">{item.label}</span>
-                  </Link>
-                ))}
+                {searchQuery.trim() ? (
+                  <>
+                    <div className="px-3 py-2 text-xs font-medium text-muted-foreground">Results</div>
+                    {quickResults.length === 0 && <p className="px-3 py-2.5 text-sm text-muted-foreground">No matches. Press Enter to search everything.</p>}
+                    {quickResults.map((r) => (
+                      <Link key={r.id} href={r.href} onClick={() => setIsSearchOpen(false)} className="flex items-start gap-3 px-3 py-2.5 rounded-lg hover:bg-accent transition-colors">
+                        <BookOpen className="h-4 w-4 text-muted-foreground mt-0.5 shrink-0" />
+                        <span className="min-w-0">
+                          <span className="block text-sm truncate">{r.title}</span>
+                          <span className="block text-xs text-muted-foreground truncate">{r.meta}</span>
+                        </span>
+                      </Link>
+                    ))}
+                    <button onClick={submitSearch} className="w-full text-left px-3 py-2.5 rounded-lg text-sm text-primary hover:bg-accent">
+                      See all results for &ldquo;{searchQuery.trim()}&rdquo; →
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <div className="px-3 py-2 text-xs font-medium text-muted-foreground">Quick Links</div>
+                    {[
+                      { label: 'Complete Python Programming', href: '/courses/1' },
+                      { label: 'Deep Learning & Neural Networks', href: '/courses/2' },
+                      { label: 'Full-Stack Web Development', href: '/courses/3' },
+                    ].map((item) => (
+                      <Link key={item.href} href={item.href} onClick={() => setIsSearchOpen(false)} className="flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-accent transition-colors">
+                        <BookOpen className="h-4 w-4 text-muted-foreground" />
+                        <span className="text-sm">{item.label}</span>
+                      </Link>
+                    ))}
+                  </>
+                )}
               </div>
             </div>
           </div>

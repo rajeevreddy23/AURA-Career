@@ -12,7 +12,11 @@ interface Body {
   courseTitle?: string;
   lessonContext?: string;
   history?: Array<{ role: 'student' | 'teacher'; text: string }>;
+  /** App language code from Settings, e.g. 'hi' or 'te' */
+  language?: string;
 }
+
+const LANGUAGE_NAMES: Record<string, string> = { es: 'Spanish', fr: 'French', de: 'German', hi: 'Hindi', te: 'Telugu', ta: 'Tamil', kn: 'Kannada', zh: 'Simplified Chinese', ja: 'Japanese', ar: 'Arabic', pt: 'Portuguese', ru: 'Russian', it: 'Italian', ko: 'Korean' };
 
 export async function POST(req: NextRequest) {
   let body: Body;
@@ -23,7 +27,9 @@ export async function POST(req: NextRequest) {
   const teacher = getTeacher(body.teacherId || 'professor');
   const format = TEACHING_FORMATS[teacher.id];
   const course = (body.courseTitle || 'this course').slice(0, 120);
-  const system = buildClassroomSystem(teacher.id, teacher.name, course);
+  const langName = LANGUAGE_NAMES[String(body.language || '').toLowerCase()];
+  const system = buildClassroomSystem(teacher.id, teacher.name, course)
+    + (langName ? `\n\nLANGUAGE: Write the whole answer in ${langName}, keeping the same Markdown structure. Keep code, code comments, and technical terms such as function names in English.` : '');
   const history = (body.history || []).slice(-4).map(h => `${h.role === 'student' ? 'Student' : teacher.name}: ${String(h.text).replace(/```[\s\S]*?```/g, '[code]').slice(0, 400)}`).join('\n');
   const user = [
     body.lessonContext ? `Current lesson on the board (use it only if relevant):\n${body.lessonContext.slice(0, 1500)}\n` : '',

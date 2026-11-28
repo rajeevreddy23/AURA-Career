@@ -12,12 +12,18 @@ import {
 } from 'lucide-react';
 
 const challenges = [
-  { title: 'Hello, World!', difficulty: 'easy', language: 'python', description: 'Print "Hello, World!" to the console.' },
-  { title: 'FizzBuzz', difficulty: 'easy', language: 'python', description: 'Print numbers 1-100, replacing multiples of 3 with Fizz, 5 with Buzz.' },
-  { title: 'Palindrome Checker', difficulty: 'medium', language: 'python', description: 'Check if a string is a palindrome.' },
-  { title: 'Fibonacci Sequence', difficulty: 'medium', language: 'python', description: 'Generate the Fibonacci sequence up to n terms.' },
-  { title: 'Binary Search', difficulty: 'medium', language: 'python', description: 'Implement binary search on a sorted array.' },
-  { title: 'Sorting Visualizer', difficulty: 'hard', language: 'javascript', description: 'Create a visual sorting algorithm demonstration.' },
+  { title: 'Hello, World!', difficulty: 'easy', language: 'python', description: 'Print "Hello, World!" to the console.',
+    starter: '# Print the text Hello, World!\n' },
+  { title: 'FizzBuzz', difficulty: 'easy', language: 'python', description: 'Print numbers 1-100, replacing multiples of 3 with Fizz, 5 with Buzz.',
+    starter: '# For 1..100: multiples of 3 -> "Fizz", of 5 -> "Buzz", of both -> "FizzBuzz"\nfor n in range(1, 101):\n    pass  # your code here\n' },
+  { title: 'Palindrome Checker', difficulty: 'medium', language: 'python', description: 'Check if a string is a palindrome.',
+    starter: 'def is_palindrome(text: str) -> bool:\n    # Ignore case and non-letters\n    pass\n\nprint(is_palindrome("A man, a plan, a canal: Panama"))  # True\nprint(is_palindrome("hello"))  # False\n' },
+  { title: 'Fibonacci Sequence', difficulty: 'medium', language: 'python', description: 'Generate the Fibonacci sequence up to n terms.',
+    starter: 'def fibonacci(n: int) -> list[int]:\n    # Return the first n Fibonacci numbers\n    pass\n\nprint(fibonacci(10))  # [0, 1, 1, 2, 3, 5, 8, 13, 21, 34]\n' },
+  { title: 'Binary Search', difficulty: 'medium', language: 'python', description: 'Implement binary search on a sorted array.',
+    starter: 'def binary_search(items: list[int], target: int) -> int:\n    # Return the index of target, or -1 if it is missing\n    pass\n\nprint(binary_search([1, 3, 5, 7, 9, 11], 7))  # 3\nprint(binary_search([1, 3, 5, 7, 9, 11], 4))  # -1\n' },
+  { title: 'Sorting Visualizer', difficulty: 'hard', language: 'javascript', description: 'Create a visual sorting algorithm demonstration.',
+    starter: '// Bubble sort that logs the array after every swap\nfunction bubbleSort(arr) {\n  const a = [...arr];\n  // your code here\n  return a;\n}\n\nconsole.log(bubbleSort([5, 2, 9, 1, 5, 6]));\n' },
 ];
 
 export default function CodingLabPage() {
@@ -86,7 +92,7 @@ export default function CodingLabPage() {
                     key={ch.title}
                     onClick={() => {
                       setSelectedChallenge(ch);
-                      setActiveCode(undefined);
+                      setActiveCode(ch.starter);
                       setActiveTab('workspace');
                     }}
                     className="w-full flex items-center gap-3 p-3 rounded-xl hover:bg-accent transition-colors text-left"
@@ -123,9 +129,9 @@ export default function CodingLabPage() {
             )}
             <div className="flex-1">
               <CodingLab
-                key={activeCode ? 'snippet-loaded' : selectedChallenge?.title || 'default-lab'}
+                key={selectedChallenge?.title || (activeCode ? 'snippet-loaded' : 'default-lab')}
                 initialCode={activeCode}
-                language={langParam || selectedChallenge?.language || 'python'}
+                language={selectedChallenge?.language || langParam || 'python'}
                 showAI={true}
               />
             </div>

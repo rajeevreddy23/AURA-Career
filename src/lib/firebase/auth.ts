@@ -17,7 +17,7 @@ import {
   User,
   UserCredential,
 } from 'firebase/auth';
-import { doc, setDoc, getDoc, updateDoc, serverTimestamp } from 'firebase/firestore';
+import { doc, setDoc, getDoc, updateDoc, deleteDoc, serverTimestamp } from 'firebase/firestore';
 import { auth, db, setAuthPersistence } from './config';
 import type { UserProfile, UserSettings } from '@/types';
 
@@ -235,4 +235,42 @@ export const completeMFAEnrollment = async (
     phoneAuthCredential
   );
   await multiFactor(authInstance).enroll(multiFactorAssertion, displayName);
+};
+
+/** Turns Firebase auth error codes into a sentence a user can act on. */
+export function authErrorMessage(error: unknown, fallback = 'Something went wrong. Please try again.'): string {
+  const code = String((error as { code?: string })?.code || '');
+  const map: Record<string, string> = {
+    'auth/invalid-email': 'That email address is not valid.',
+    'auth/missing-email': 'Enter your email address.',
+    'auth/user-not-found': 'No account uses that email.',
+    'auth/wrong-password': 'Wrong email or password.',
+    'auth/invalid-credential': 'Wrong email or password.',
+    'auth/invalid-login-credentials': 'Wrong email or password.',
+    'auth/email-already-in-use': 'An account already uses that email. Try logging in.',
+    'auth/weak-password': 'Choose a stronger password (at least 6 characters).',
+    'auth/too-many-requests': 'Too many attempts. Wait a few minutes and try again.',
+    'auth/network-request-failed': 'Network error. Check your connection.',
+    'auth/popup-closed-by-user': 'The sign-in window was closed before finishing.',
+    'auth/popup-blocked': 'Your browser blocked the sign-in window. Allow pop-ups and try again.',
+    'auth/account-exists-with-different-credential': 'This email is already linked to a different sign-in method.',
+    'auth/operation-not-allowed': 'This sign-in method is not enabled for AuraCareer yet.',
+    'auth/unauthorized-domain': 'Sign-in is not allowed from this web address.',
+    'auth/api-key-not-valid.-please-pass-a-valid-api-key.': 'Sign-in is not configured on this deployment.',
+    'auth/requires-recent-login': 'For security, log out and log back in, then try again.',
+    'auth/no-current-user': 'You are not signed in.',
+  };
+  return map[code] || fallback;
+}
+
+/**
+ * Permanently deletes the signed-in user's Firebase account and profile.
+ * Firebase refuses this if the last sign-in was long ago; that error has the
+ * code 'auth/requires-recent-login' and the caller should ask the user to log in again.
+ */
+export const deleteCurrentAccount = async () => {
+  const user = auth.currentUser;
+  if (!user) throw Object.assign(new Error('Not signed in'), { code: 'auth/no-current-user' });
+  try { await deleteDoc(doc(db, 'users', user.uid)); } catch { /* profile may not exist or rules may block; the account delete below is what matters */ }
+  await user.delete();
 };

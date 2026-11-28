@@ -11,6 +11,8 @@ import {
 import { useClassroomState } from '@/hooks/useClassroomState';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTheme } from '@/contexts/ThemeContext';
+import { useLanguage } from '@/contexts/LanguageContext';
+import { getAudioPrefs, languageTag } from '@/lib/preferences';
 import { playAuraVoice, stopAllVoicePlayback } from '@/lib/ai/voice';
 import { TEACHERS, getTeacher, type TeacherId } from '@/lib/ai/teachers';
 import { TEACHING_FORMATS } from '@/lib/ai/teacherStyles';
@@ -102,6 +104,9 @@ export default function LiveClassroomPage() {
   const [threads, setThreads] = useState<Thread[]>([]);
   const [input, setInput] = useState('');
   const [voiceOn, setVoiceOn] = useState(true);
+  // Settings → Audio & Voice and Settings → Language apply here
+  const { language } = useLanguage();
+  useEffect(() => { const a = getAudioPrefs(); setVoiceOn(a.autoPlay); setSpeed(a.voiceSpeed); }, []);
   const [speed, setSpeed] = useState(1);
   const [gesture, setGesture] = useState<Avatar3DGesture>('wave');
   const [tState, setTState] = useState<Avatar3DState>('idle');
@@ -127,8 +132,8 @@ export default function LiveClassroomPage() {
   const lessonCtxRef = useRef('');
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const narr = useRef({ threadId: '', spoken: new Set<number>(), busy: false, token: 0, current: -1, timer: 0 as any });
-  const latest = useRef({ blocks, hidden, streaming, voiceOn, speed, teacherId, threadId: active?.id || '' });
-  latest.current = { blocks, hidden, streaming, voiceOn, speed, teacherId: active?.teacherId || teacherId, threadId: active?.id || '' };
+  const latest = useRef({ blocks, hidden, streaming, voiceOn, speed, language, teacherId, threadId: active?.id || '' });
+  latest.current = { blocks, hidden, streaming, voiceOn, speed, language, teacherId: active?.teacherId || teacherId, threadId: active?.id || '' };
 
   // ── Narrator: the teacher explains each block of the board once it is written
   const cancelSpeech = useCallback(() => {
@@ -169,7 +174,7 @@ export default function LiveClassroomPage() {
     let started = false;
     setTState('speaking');
     playAuraVoice({
-      text, teacherId: L.teacherId, speed: L.speed,
+      text, teacherId: L.teacherId, speed: L.speed, lang: L.language,
       onStart: () => { if (token !== n.token) return; started = true; setTState('speaking'); },
       onBoundary: (_w, ci) => { if (token !== n.token || text.length <= 140) return; setCaption(sentenceAt(text, ci)); },
       onEnd: () => { if (token !== n.token) return; if (!started) { timerMode(); return; } finish(); },
@@ -221,7 +226,7 @@ export default function LiveClassroomPage() {
     try {
       const res = await fetch('/api/classroom/answer', {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ac.signal,
-        body: JSON.stringify({ question: q, teacherId: tid, courseTitle, lessonContext: opts.ctx ?? lessonCtxRef.current, history }),
+        body: JSON.stringify({ question: q, teacherId: tid, courseTitle, lessonContext: opts.ctx ?? lessonCtxRef.current, history, language }),
       });
       if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);
       const reader = res.body.getReader(); const dec = new TextDecoder();
@@ -240,7 +245,7 @@ export default function LiveClassroomPage() {
       setThreads(ts => ts.map(t => (t.id === id ? { ...t, md: t.md || '## Something went wrong\n\nI could not reach the AI service. Please try again in a moment.', streaming: false, failed: true } : t)));
       toast.error('Could not reach the AI teacher. Try again.');
     }
-  }, [teacherId, threads, courseTitle, uidForLog, cancelSpeech]);
+  }, [teacherId, threads, courseTitle, uidForLog, cancelSpeech, language]);
 
   const stopAnswer = () => { abortRef.current?.abort(); cancelSpeech(); setTState('idle'); setGesture('idle'); setAction(''); setCaption(''); };
 
@@ -268,7 +273,7 @@ export default function LiveClassroomPage() {
     setCaption(text);
     if (!voiceOn) { window.setTimeout(() => { setAction(''); setCaption(''); setGesture('idle'); }, 5000); return; }
     setTState('speaking');
-    playAuraVoice({ text, teacherId, speed, onStart: () => setTState('speaking'), onEnd: () => { setTState('idle'); setGesture('idle'); setAction(''); setCaption(''); } });
+    playAuraVoice({ text, teacherId, speed, lang: language, onStart: () => setTState('speaking'), onEnd: () => { setTState('idle'); setGesture('idle'); setAction(''); setCaption(''); } });
   };
 
   // ── Lessons (course outline) → ask the teacher to teach one
@@ -297,7 +302,7 @@ export default function LiveClassroomPage() {
     const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     if (!SR) { toast.error('Voice input is not supported in this browser. Try Chrome or Edge.'); return; }
     if (listening) { recogRef.current?.stop(); return; }
-    const r = new SR(); r.lang = 'en-IN'; r.interimResults = true; r.continuous = false;
+    const r = new SR(); r.lang = language === 'en' ? 'en-IN' : languageTag(language).replace('cmn-CN', 'zh-CN').replace('ar-XA', 'ar-SA'); r.interimResults = true; r.continuous = false;
     r.onresult = (e: any) => setInput(Array.from(e.results).map((x: any) => x[0].transcript).join(' '));
     r.onend = () => setListening(false); r.onerror = () => setListening(false);
     recogRef.current = r; setListening(true); r.start();
@@ -343,7 +348,7 @@ export default function LiveClassroomPage() {
         <div className="flex items-center gap-1">
           <button onClick={() => { setVoiceOn(v => !v); if (voiceOn) stopAllVoicePlayback(); }} className="grid h-9 w-9 place-items-center rounded-xl border border-border text-muted-foreground transition hover:bg-accent hover:text-foreground" aria-label={voiceOn ? 'Mute teacher' : 'Unmute teacher'} title={voiceOn ? 'Mute teacher voice' : 'Teacher voice off'}>{voiceOn ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}</button>
           <select value={speed} onChange={e => setSpeed(Number(e.target.value))} aria-label="Speaking speed" className="hidden h-9 rounded-xl border border-border bg-card px-2 text-xs text-foreground sm:block">
-            {[0.8, 1, 1.15, 1.3].map(s => <option key={s} value={s}>{s}x</option>)}
+            {Array.from(new Set([0.8, 1, 1.15, 1.3, 1.5, speed])).sort((a, b) => a - b).map(s => <option key={s} value={s}>{s}x</option>)}
           </select>
           <button onClick={() => setShowLessons(true)} className="hidden h-9 items-center gap-1.5 rounded-xl border border-border px-3 text-xs font-medium text-muted-foreground transition hover:bg-accent hover:text-foreground sm:flex"><ListTree className="h-4 w-4" />Lessons</button>
           <button onClick={() => setShowQuiz(true)} className="hidden h-9 items-center gap-1.5 rounded-xl border border-border px-3 text-xs font-medium text-muted-foreground transition hover:bg-accent hover:text-foreground sm:flex"><Brain className="h-4 w-4" />Quiz</button>

@@ -513,3 +513,27 @@ export const ROADMAPS = [
     level: 'beginner' as const,
   },
 ];
+
+const slugify = (s: string) => s.toLowerCase().replace(/&/g, ' ').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
+/** URL slug for a course, e.g. "Deep Learning & Neural Networks" -> "deep-learning-neural-networks". */
+export function courseSlug(course: { title: string }): string {
+  return slugify(course.title);
+}
+
+/**
+ * Finds a course by id ("2") or by a slug ("deep-learning", "web-development",
+ * "python"). Returns undefined when nothing matches, so pages can show a
+ * not-found state instead of silently opening a different course.
+ */
+export function findCourse(idOrSlug: string | undefined | null) {
+  if (!idOrSlug) return undefined;
+  const key = decodeURIComponent(String(idOrSlug)).toLowerCase();
+  const byId = MOCK_COURSES.find(c => c.id === key);
+  if (byId) return byId;
+  const slug = slugify(key);
+  const exact = MOCK_COURSES.find(c => courseSlug(c) === slug);
+  if (exact) return exact;
+  const words = slug.split('-').filter(Boolean);
+  return MOCK_COURSES.find(c => { const t = courseSlug(c).split('-'); return words.every(w => t.includes(w)); });
+}

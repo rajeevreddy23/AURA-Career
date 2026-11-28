@@ -55,7 +55,7 @@ Return ONLY the complete cover letter text with clean markdown formatting. No co
 
     // Fallback template if Gemini API key is missing or call fails
     const fallbackCoverLetter = generateFallbackCoverLetter(resumeText, jobTitle, company, tone);
-    return NextResponse.json({ success: true, coverLetter: fallbackCoverLetter });
+    return NextResponse.json({ success: true, coverLetter: fallbackCoverLetter, source: 'template' });
 
   } catch (error: any) {
     return NextResponse.json(

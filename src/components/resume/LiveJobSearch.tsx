@@ -65,6 +65,7 @@ export const LiveJobSearch: React.FC = () => {
   const [jobs, setJobs] = useState<LiveJob[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [searchSummary, setSearchSummary] = useState<string>('');
+  const [searchLinks, setSearchLinks] = useState<{ site: string; url: string }[]>([]);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   // Cover Letter Modal State
@@ -125,6 +126,7 @@ export const LiveJobSearch: React.FC = () => {
         setJobs(data.data.jobs || []);
         logUserActivity({ type: 'jobs', title: `Searched jobs: ${roleInput}`, detail: `${(data.data.jobs || []).length} live matches`, xp: 5 });
         setSearchSummary(data.data.summary || '');
+        setSearchLinks(Array.isArray(data.data.searchLinks) ? data.data.searchLinks : []);
       } else {
         setErrorMsg(data.error || 'Failed to fetch live job listings.');
       }
@@ -475,9 +477,24 @@ export const LiveJobSearch: React.FC = () => {
           <p className="text-xs text-muted-foreground max-w-sm mx-auto">
             Try lowering the minimum match filter, changing your location, or broadening your target role.
           </p>
-          <Button onClick={executeJobSearch} size="sm" variant="outline" className="border-border text-xs">
+          <Button onClick={() => { setMinMatchFilter(0); executeJobSearch(); }} size="sm" variant="outline" className="border-border text-xs">
             Reset Filters & Search Again
           </Button>
+        </div>
+      )}
+
+      {/* Real job-board searches for the same role */}
+      {!isLoading && searchLinks.length > 0 && (
+        <div className="rounded-2xl bg-card border border-border p-5">
+          <p className="text-sm font-semibold text-foreground mb-3">Search &ldquo;{roleInput}&rdquo; on job boards</p>
+          <div className="flex flex-wrap gap-2">
+            {searchLinks.map((l) => (
+              <a key={l.site} href={l.url} target="_blank" rel="noopener noreferrer"
+                className="px-3.5 py-2 rounded-xl border border-border text-xs font-semibold hover:border-cyan-500/50 hover:text-cyan-600 dark:hover:text-cyan-300 transition">
+                {l.site} ↗
+              </a>
+            ))}
+          </div>
         </div>
       )}
 

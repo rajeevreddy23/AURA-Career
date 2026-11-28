@@ -10,6 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import Link from 'next/link';
+import { copyText } from '@/lib/utils/clipboard';
 
 const STORAGE_KEY = 'aura_resume_analysis_cache';
 
@@ -114,9 +115,9 @@ export const SkillImprovementPlan: React.FC = () => {
     }
   };
 
-  const handleCopy = () => {
+  const handleCopy = async () => {
     if (!improvedResult) return;
-    navigator.clipboard.writeText(improvedResult);
+    if (!(await copyText(improvedResult))) return;
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
