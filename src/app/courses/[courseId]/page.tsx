@@ -133,12 +133,12 @@ export default function CourseDetailPage() {
                   <span className="flex items-center gap-1.5">
                     <Star className="h-4 w-4 fill-yellow-500 text-yellow-500" />
                     <span className="font-semibold">{course.rating}</span>
-                    <span className="text-muted-foreground">(12K+ reviews)</span>
+                    <span className="text-muted-foreground">rating</span>
                   </span>
                   <span className="flex items-center gap-1.5">
                     <Users className="h-4 w-4" />
-                    <span className="font-semibold">{formatNumber(course.enrolledStudents)}</span>
-                    <span className="text-muted-foreground">enrolled</span>
+                    <span className="font-semibold">{course.totalLessons}</span>
+                    <span className="text-muted-foreground">lessons</span>
                   </span>
                   <span className="flex items-center gap-1.5">
                     <Clock className="h-4 w-4" />

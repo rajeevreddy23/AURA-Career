@@ -15,7 +15,7 @@ export function geminiModels(): string[] {
   return [...(process.env.GEMINI_MODEL ? [process.env.GEMINI_MODEL] : []), 'gemini-flash-latest', 'gemini-2.5-flash'];
 }
 
-export const GROQ_MODELS = ['openai/gpt-oss-120b', 'qwen/qwen3.8-27b', 'groq/compound-mini', 'openai/gpt-oss-20b'];
+export const GROQ_MODELS = ['openai/gpt-oss-120b', 'openai/gpt-oss-20b'];
 
 export interface LLMMessage {
   role: 'system' | 'user' | 'assistant';

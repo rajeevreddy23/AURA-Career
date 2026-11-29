@@ -5,12 +5,12 @@ import { motion } from 'framer-motion';
 import { Users, BookOpen, GraduationCap, Globe, Clock, Award } from 'lucide-react';
 
 const stats = [
-  { icon: Users, value: '50K+', label: 'Active Students' },
-  { icon: BookOpen, value: '500+', label: 'Courses' },
-  { icon: GraduationCap, value: '10K+', label: 'Certificates Issued' },
-  { icon: Globe, value: '12+', label: 'Languages' },
-  { icon: Clock, value: '2M+', label: 'Learning Hours' },
-  { icon: Award, value: '25K+', label: 'Projects Completed' },
+  { icon: Users, value: '4', label: 'AI Teachers' },
+  { icon: BookOpen, value: '12', label: 'Courses' },
+  { icon: GraduationCap, value: '∞', label: 'AI-Generated Certificates' },
+  { icon: Globe, value: '10+', label: 'Languages Supported' },
+  { icon: Clock, value: '24/7', label: 'AI Availability' },
+  { icon: Award, value: '100%', label: 'Free to Use' },
 ];
 
 export const StatsSection: React.FC = () => {

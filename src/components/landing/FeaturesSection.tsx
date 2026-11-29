@@ -93,8 +93,8 @@ const features = [
   },
   {
     icon: Globe,
-    title: 'Global Community',
-    description: 'Join a worldwide community of learners. Share, discuss, and collaborate.',
+    title: 'Learning Community',
+    description: 'Share ideas, discuss topics, and collaborate with other learners.',
     color: 'from-sky-500 to-cyan-500',
     href: '/community',
   },

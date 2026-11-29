@@ -225,22 +225,22 @@ export const HeroSection: React.FC = () => {
                 </div>
                 <div className="flex items-center gap-1 text-sm">
                   <Star className="h-4 w-4 fill-yellow-500 text-yellow-500" />
-                  <span className="font-semibold">4.9</span>
-                  <span className="text-muted-foreground">(12K+)</span>
+                  <span className="font-semibold">AI-Powered</span>
+                  <span className="text-muted-foreground">Learning</span>
                 </div>
               </div>
               <div className="flex items-center gap-6 text-sm">
                 <span className="flex items-center gap-1.5 text-muted-foreground">
                   <Users className="h-4 w-4" />
-                  <span className="text-foreground font-semibold">50K+</span> Students
+                  <span className="text-foreground font-semibold">4</span> AI Teachers
                 </span>
                 <span className="flex items-center gap-1.5 text-muted-foreground">
                   <BookOpen className="h-4 w-4" />
-                  <span className="text-foreground font-semibold">500+</span> Courses
+                  <span className="text-foreground font-semibold">12</span> Courses
                 </span>
                 <span className="flex items-center gap-1.5 text-muted-foreground">
                   <GraduationCap className="h-4 w-4" />
-                  <span className="text-foreground font-semibold">10K+</span> Certificates
+                  <span className="text-foreground font-semibold">Free</span> Forever
                 </span>
               </div>
             </motion.div>

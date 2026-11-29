@@ -30,7 +30,7 @@ export const CTASection: React.FC = () => {
           </h2>
 
           <p className="text-lg sm:text-xl text-muted-foreground max-w-2xl mx-auto">
-            Join 50,000+ students already learning with AI. Get started free
+            Start learning with AI teachers that adapt to your pace. Get started free
             and experience the future of education today.
           </p>
 
