@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { OPENROUTER_MODELS, GROQ_MODELS, geminiModels, generateLLMText } from '@/lib/ai/llm';
+import { OPENROUTER_MODELS, GROQ_MODELS, APINEX_BASE, APINEX_MODELS, geminiModels, generateLLMText } from '@/lib/ai/llm';
 import { streamLLMText } from '@/lib/ai/llmStream';
 
 export const dynamic = 'force-dynamic';
@@ -68,6 +68,7 @@ export async function GET(req: NextRequest) {
 
   const providers = await Promise.all([
     check('OpenRouter', process.env.OPENROUTER_API_KEY, OPENROUTER_MODELS, (k, m) => openAIStyle('https://openrouter.ai/api/v1/chat/completions', k, m, { 'HTTP-Referer': 'https://aura-career.vercel.app', 'X-Title': 'AuraCareer' })),
+    check('APINEX', process.env.APINEX_API_KEY, APINEX_MODELS, (k, m) => openAIStyle(`${APINEX_BASE}/chat/completions`, k, m)),
     check('Gemini', process.env.GEMINI_API_KEY || process.env.NEXT_PUBLIC_GEMINI_API_KEY, geminiModels(), gemini),
     check('Groq', process.env.GROQ_API_KEY, GROQ_MODELS, (k, m) => openAIStyle('https://api.groq.com/openai/v1/chat/completions', k, m)),
   ]);

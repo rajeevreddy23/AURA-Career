@@ -11,6 +11,9 @@ export const OPENROUTER_MODELS = [
   'qwen/qwen-2.5-coder-32b-instruct',
 ];
 
+export const APINEX_BASE = (process.env.APINEX_BASE_URL || 'https://apinex.bond/v1').replace(/\/+$/, '');
+export const APINEX_MODELS = (process.env.APINEX_MODELS || 'gemini-3-8-flash,deepseek-v4-flash,free-gemini-3-8-flash').split(',').map(m => m.trim()).filter(Boolean);
+
 export function geminiModels(): string[] {
   return [...(process.env.GEMINI_MODEL ? [process.env.GEMINI_MODEL] : []), 'gemini-flash-latest', 'gemini-2.5-flash'];
 }
@@ -245,6 +248,31 @@ async function callOpenRouter(
   return null;
 }
 
+async function callApinex(systemPrompt: string, userPrompt: string, options: LLMOptions = {}): Promise<string | null> {
+  const apiKey = process.env.APINEX_API_KEY;
+  if (!apiKey) return null;
+  const messages = [
+    ...(systemPrompt ? [{ role: 'system' as const, content: systemPrompt.slice(0, 18000) }] : []),
+    { role: 'user' as const, content: userPrompt.slice(0, 4000) },
+  ];
+  for (const model of APINEX_MODELS) {
+    if (options.deadlineAt && Date.now() >= options.deadlineAt) return null;
+    try {
+      const res = await fetch(`${APINEX_BASE}/chat/completions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+        body: JSON.stringify({ model, messages, temperature: options.temperature ?? 0.6, max_tokens: options.maxTokens ?? 4096, response_format: options.jsonMode ? { type: 'json_object' } : undefined }),
+        signal: AbortSignal.timeout(providerTimeout(options, 8000)),
+      });
+      if (res.ok) {
+        const text = (await res.json())?.choices?.[0]?.message?.content;
+        if (text && text.trim()) return text.trim();
+      } else console.warn(`APINEX ${model} returned ${res.status}`);
+    } catch (err: any) { console.warn(`APINEX error on ${model}:`, err?.message || err); }
+  }
+  return null;
+}
+
 /**
  * Generates text using the best available LLM provider
  * Priority: 1. OpenRouter -> 2. Gemini -> 3. Groq
@@ -257,6 +285,9 @@ export async function generateLLMText(
   // 1. OpenRouter first (latest key), then Gemini and Groq as fallbacks
   const openRouterRes = await callOpenRouter(systemPrompt, userPrompt, options);
   if (openRouterRes) return openRouterRes;
+
+  const apinexRes = await callApinex(systemPrompt, userPrompt, options);
+  if (apinexRes) return apinexRes;
 
   const geminiRes = await callGemini(systemPrompt, userPrompt, options);
   if (geminiRes) return geminiRes;

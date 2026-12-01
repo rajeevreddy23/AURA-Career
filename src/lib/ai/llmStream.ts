@@ -3,7 +3,7 @@
  * so the classroom board can fill in live (like ChatGPT) instead of waiting for the full answer.
  */
 import type { LLMOptions } from './llm';
-import { OPENROUTER_MODELS, GROQ_MODELS, geminiModels } from './llm';
+import { OPENROUTER_MODELS, GROQ_MODELS, geminiModels, APINEX_BASE, APINEX_MODELS } from './llm';
 
 async function* sseData(res: Response): AsyncGenerator<string> {
   const reader = res.body!.getReader();
@@ -101,6 +101,9 @@ export async function* streamLLMText(system: string, user: string, options: LLMO
     () => process.env.OPENROUTER_API_KEY
       ? openAIStyle('https://openrouter.ai/api/v1/chat/completions', { Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`, 'HTTP-Referer': 'https://auracareer.com', 'X-Title': 'AuraCareer' }, OPENROUTER_MODELS, system, user, options, signal)
       : (async function* () { throw new Error('no openrouter key'); })(),
+    () => process.env.APINEX_API_KEY
+      ? openAIStyle(`${APINEX_BASE}/chat/completions`, { Authorization: `Bearer ${process.env.APINEX_API_KEY}` }, APINEX_MODELS, system, user, options, signal)
+      : (async function* () { throw new Error('no apinex key'); })(),
     () => geminiStream(system, user, options, signal),
     () => process.env.GROQ_API_KEY
       ? openAIStyle('https://api.groq.com/openai/v1/chat/completions', { Authorization: `Bearer ${process.env.GROQ_API_KEY}` }, GROQ_MODELS, system, user, options, signal)
