@@ -17,7 +17,7 @@ export async function POST(request: NextRequest) {
     const teacher = getTeacher(body.teacherId);
     const res = await fetch(`https://texttospeech.googleapis.com/v1/text:synthesize?key=${key}`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ input: { text: body.text }, voice: voiceFor(teacher, body.lang), audioConfig: { audioEncoding: 'MP3', speakingRate: Math.max(0.5, Math.min(1.75, Number(body.speed) || 1)) } }),
+      body: JSON.stringify({ input: { text: body.text }, voice: voiceFor(teacher, body.lang), audioConfig: { audioEncoding: 'MP3', speakingRate: Math.max(0.5, Math.min(1.75, (Number(body.speed) || 1))), pitch: Math.max(-8, Math.min(8, (teacher.pitch - 1) * 12)) } }),
       signal: AbortSignal.timeout(5000),
     });
     if (!res.ok) return NextResponse.json({ fallback: 'browser' }, { status: 503 });
