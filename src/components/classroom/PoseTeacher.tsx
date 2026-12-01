@@ -30,6 +30,9 @@ const TEACHERS = ['professor', 'friend', 'simplifier', 'coach', 'expert'];
 const FRAME_SET: Record<string, { dir: string; n: number; a: number; m: [number, number, number] }> = {
   professor: { dir: 'pravalika', n: 80, a: 360 / 576, m: [0.44, 0.23, 0.07] },
   expert: { dir: 'rajeev', n: 80, a: 310 / 565, m: [0.5, 0.155, 0.065] },
+  simplifier: { dir: 'srihita', n: 80, a: 315 / 542, m: [0.52, 0.165, 0.06] },
+  coach: { dir: 'madhu', n: 80, a: 293 / 558, m: [0.5, 0.17, 0.05] },
+  friend: { dir: 'navya', n: 80, a: 351 / 605, m: [0.51, 0.19, 0.05] },
 };
 
 
