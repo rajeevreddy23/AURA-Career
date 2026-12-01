@@ -172,12 +172,15 @@ export default function LiveClassroomPage() {
     const timerMode = () => { setTState('idle'); n.timer = window.setTimeout(finish, Math.max(1200, (text.length / (15 * L.speed)) * 1000)); };
     if (!L.voiceOn) { timerMode(); return; }
     let started = false;
+    // watchdog: if the voice never reports that it finished, move on so the class cannot freeze
+    const maxMs = Math.max(6000, (text.length / (9 * L.speed)) * 1000 + 4000);
+    n.timer = window.setTimeout(() => { if (token !== n.token) return; stopAllVoicePlayback(); finish(); }, maxMs);
     setTState('speaking');
     playAuraVoice({
       text, teacherId: L.teacherId, speed: L.speed, lang: L.language,
       onStart: () => { if (token !== n.token) return; started = true; setTState('speaking'); },
       onBoundary: (_w, ci) => { if (token !== n.token || text.length <= 140) return; setCaption(sentenceAt(text, ci)); },
-      onEnd: () => { if (token !== n.token) return; if (!started) { timerMode(); return; } finish(); },
+      onEnd: () => { if (token !== n.token) return; clearTimeout(n.timer); if (!started) { timerMode(); return; } finish(); },
     });
   }, []);
 

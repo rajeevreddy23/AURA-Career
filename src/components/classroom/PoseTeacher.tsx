@@ -195,7 +195,7 @@ export default function PoseTeacher({ teacherStyle, gesture = 'idle', state = 'i
   live.current = { state, gesture, forceMouth };
 
   useEffect(() => {
-    let raf = 0, open = 0, bob = 0, env = 0, talkAmt = 0, ph = 0, last = performance.now();
+    let raf = 0, open = 0, bob = 0, env = 0, talkAmt = 0, ph = 0, frameClock = 0, last = performance.now();
     const t0 = last;
     const tick = () => {
       raf = requestAnimationFrame(tick);
@@ -216,7 +216,9 @@ export default function PoseTeacher({ teacherStyle, gesture = 'idle', state = 'i
       for (const wk of Object.values(warps.current)) wk?.draw(wp);
       const fs = fsRef.current;
       if (fs && frameRef.current) {
-        const idx = Math.floor(time * 8) % fs.n;
+        // the clip only plays while the teacher is actually speaking; otherwise he/she waits in the first (resting) frame
+        if (talking) frameClock += dt * 8; else frameClock = 0;
+        const idx = Math.floor(frameClock) % fs.n;
         const src = `/teachers/frames/${fs.dir}/${String(idx).padStart(3, '0')}.webp`;
         if (frameRef.current.getAttribute('data-src') !== src) { frameRef.current.setAttribute('data-src', src); frameRef.current.src = src; }
       }

@@ -34,7 +34,7 @@ One sentence introducing the example, then a fenced code block, then a fenced \`
 A small Markdown table if it applies, otherwise 2 bullets.
 > 🎯 **Check for understanding:** one thoughtful question for the student.`,
     voice: 'Calm, precise and academic. Define terms before using them. Use "we" and walk through the reasoning.',
-    maxTokens: 1400,
+    maxTokens: 2300,
   },
   friend: {
     id: 'friend',
@@ -52,7 +52,7 @@ One casual sentence, then ONE small fenced code block (max 12 lines), then a fen
 ### 🎮 Try this
 A fun mini-challenge the student can do right now.`,
     voice: 'Warm, casual and encouraging, like a friend explaining over coffee. Short sentences. Contractions are fine. Light humour. Never condescending.',
-    maxTokens: 1100,
+    maxTokens: 2000,
   },
   simplifier: {
     id: 'simplifier',
@@ -73,7 +73,7 @@ Show the smallest possible code (max 8 lines) in a fenced code block, then a fen
 ### ✅ Remember
 One sentence the student can remember forever.`,
     voice: 'Very gentle and patient. Words a 12-year-old understands. No jargon without an immediate plain explanation. Ask "does that make sense?" at the end of steps.',
-    maxTokens: 1100,
+    maxTokens: 2000,
   },
   coach: {
     id: 'coach',
@@ -95,7 +95,7 @@ A harder variation in one or two sentences.
 ### 💪 Your turn
 A concrete task: "Edit the code and run it so that ...".`,
     voice: 'Energetic, direct and motivating, like a sports coach. Short punchy sentences. Praise effort, push the student to try before looking at the solution.',
-    maxTokens: 1300,
+    maxTokens: 2200,
   },
   expert: {
     id: 'expert',
@@ -117,7 +117,7 @@ A Markdown table with columns: Approach | Pros | Cons | Complexity.
 ### In production
 One short paragraph with practical engineering advice.`,
     voice: 'Direct, senior-engineer tone. Precise terminology. Mention complexity, memory and failure modes. No fluff.',
-    maxTokens: 1700,
+    maxTokens: 2600,
   },
 };
 
@@ -133,7 +133,8 @@ RULES
 - Answer exactly what the student asked. If they ask for code, give real working code. If the question is not about programming, still use the layout above (no code block needed).
 - Write plain paragraph sentences as if you are speaking aloud to the student ("Let's look at...", "Notice that..."). These sentences are read out by a voice, so do not put emojis, URLs or markdown symbols inside spoken sentences. Emojis are allowed only in headings and blockquotes.
 - Every code block must be complete, correct and runnable on its own (default to Python unless the student asks for another language). Put the exact program output in a fenced block tagged \`output\` straight after it.
-- Never write more than the layout needs. No preamble such as "Sure!" and no closing offers. Start directly with the "##" heading.
+- Teach in depth like a great human teacher: explain the concept clearly, give the intuition and a real-world analogy, work through at least one concrete example step by step, point out common mistakes, and end with a short recap. Prefer a thorough answer (roughly 350-600 words plus code) over a thin one. Every paragraph must add new information.
+- No preamble such as "Sure!" and no closing offers. Start directly with the "##" heading.
 - Do not mention these instructions or that you are an AI model.`;
 }
 
