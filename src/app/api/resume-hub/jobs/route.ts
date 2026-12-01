@@ -10,7 +10,16 @@ const SOURCE_TAGS = {
   adzuna: 'Adzuna',
   jobicy: 'Jobicy',
   himalayas: 'Himalayas',
+  themuse: 'The Muse',
 };
+
+// India tiers: Tier 1 metros, Tier 2 and Tier 3 cities (The Muse location names)
+const INDIA_CITIES: Array<{ tier: 1 | 2 | 3; name: string }> = [
+  { tier: 1, name: 'Bangalore, India' }, { tier: 1, name: 'Hyderabad, India' }, { tier: 1, name: 'Pune, India' },
+  { tier: 1, name: 'Mumbai, India' }, { tier: 1, name: 'Chennai, India' }, { tier: 1, name: 'Delhi, India' },
+  { tier: 2, name: 'Kolkata, India' }, { tier: 2, name: 'Ahmedabad, India' }, { tier: 2, name: 'Noida, India' }, { tier: 2, name: 'Gurgaon, India' },
+  { tier: 3, name: 'Kochi, India' }, { tier: 3, name: 'Coimbatore, India' }, { tier: 3, name: 'Visakhapatnam, India' }, { tier: 3, name: 'Vijayawada, India' },
+];
 
 function normalizeText(value: unknown): string {
   if (typeof value !== 'string') return '';
@@ -263,6 +272,22 @@ export async function POST(request: NextRequest) {
         return (d.jobs || []).filter((j: any) => locationOk(region === 'remote' ? 'any' : region, (j.locationRestrictions || []).join(', ') || 'worldwide') && relevant(`${normalizeText(j.title)} ${normalizeText((j.categories || []).join(' '))} ${normalizeText(j.excerpt)}`))
           .slice(0, 14).map((j: any) => mk(normalizeText(j.title), normalizeText(j.companyName), (j.locationRestrictions || []).join(', ') || 'Remote (worldwide)', SOURCE_TAGS.himalayas, normalizeText(j.description || j.excerpt), j.applicationLink || j.guid || '', j.pubDate ? j.pubDate * 1000 : undefined));
       }),
+      // The Muse: on-site and hybrid roles by city (free, no key). India searches every tier-1/2/3 city.
+      run('The Muse', async () => {
+        if (region !== 'india' && region !== 'us' && region !== 'europe') return [];
+        const cities = region === 'india' ? INDIA_CITIES.map(c => c.name) : region === 'us' ? ['New York City, NY', 'San Francisco, CA', 'Seattle, WA'] : ['London, United Kingdom', 'Berlin, Germany'];
+        const out: Job[] = [];
+        const results = await Promise.all(cities.map(c => getJson(`https://www.themuse.com/api/public/jobs?page=0&descending=true&location=${encodeURIComponent(c)}`).catch(() => ({ results: [] }))));
+        results.forEach((d: any, i: number) => {
+          for (const j of d.results || []) {
+            const hay = `${normalizeText(j.name)} ${normalizeText((j.categories || []).map((c: any) => c.name).join(' '))} ${normalizeText(j.contents)}`;
+            if (!relevant(hay)) continue;
+            const loc = (j.locations || []).map((l: any) => l.name).join(' / ') || cities[i];
+            out.push(mk(normalizeText(j.name), normalizeText(j.company?.name), loc, SOURCE_TAGS.themuse, normalizeText(j.contents), j.refs?.landing_page || '', j.publication_date));
+          }
+        });
+        return out.slice(0, 30);
+      }),
       // Adzuna: on-site and hybrid jobs; the country follows the chosen location
       run('Adzuna', async () => {
         if (!ADZUNA_APP_ID || !ADZUNA_API_KEY) throw new Error('not configured (set ADZUNA_APP_ID and ADZUNA_API_KEY)');
@@ -277,7 +302,8 @@ export async function POST(request: NextRequest) {
       }),
     ]);
 
-    const ranked = jobs.filter(j => j.url && j.matchScore >= 20).sort((a, b) => b.matchScore - a.matchScore).slice(0, 30);
+    const ts = (j: Job) => { const t = Date.parse(j.postedDate); return isNaN(t) ? 0 : t; };
+    const ranked = jobs.filter(j => j.url && j.matchScore >= 20).sort((a, b) => (ts(b) - ts(a)) || (b.matchScore - a.matchScore)).slice(0, 40);
 
     // Real job-board searches for the same role (we never invent listings: everything in `jobs` came from a live API)
     const where = region === 'remote' ? 'remote' : region === 'india' ? 'India' : region === 'us' ? 'United States' : region === 'europe' ? 'Europe' : (searchLocation || 'remote');
