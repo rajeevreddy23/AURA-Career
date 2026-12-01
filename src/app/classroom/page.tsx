@@ -57,21 +57,35 @@ function ThreadView({ thread, active, activeIdx, onReveal, setRef, accent }: {
 }) {
   const blocks = useMemo(() => parseBoard(thread.md, thread.streaming), [thread.md, thread.streaming]);
   const revealed = useMemo(() => new Set(thread.revealed), [thread.revealed]);
+  const tch = getTeacher(thread.teacherId);
   return (
-    <section className="space-y-4">
+    <section className="space-y-6">
       <div className="flex justify-end">
-        <div className="max-w-[85%] rounded-2xl rounded-tr-md bg-primary px-4 py-2.5 text-[14.5px] leading-6 text-primary-foreground shadow-sm">{thread.q}</div>
+        <div className="max-w-[85%] rounded-3xl bg-muted px-5 py-3 text-[15px] leading-6 text-foreground">{thread.q}</div>
       </div>
-      <div className="rounded-3xl border border-border bg-card/80 p-4 shadow-sm sm:p-6">
-        {blocks.length === 0 ? (
-          <div className="flex items-center gap-2 text-sm text-muted-foreground"><span className="flex gap-1"><i className="h-1.5 w-1.5 animate-bounce rounded-full bg-primary [animation-delay:-0.3s]" /><i className="h-1.5 w-1.5 animate-bounce rounded-full bg-primary [animation-delay:-0.15s]" /><i className="h-1.5 w-1.5 animate-bounce rounded-full bg-primary" /></span>{getTeacher(thread.teacherId).name} is getting the board ready…</div>
-        ) : (
-          <BoardAnswerView
-            blocks={blocks} activeIdx={active ? activeIdx : -1} streaming={thread.streaming} accent={accent}
-            gated={thread.teacherId === 'coach'} revealed={revealed}
-            onReveal={i => onReveal(thread.id, i)} setBlockRef={active ? setRef : undefined}
-          />
-        )}
+      <div className="flex gap-3 sm:gap-4">
+        <div className="relative mt-0.5 h-9 w-9 shrink-0 overflow-hidden rounded-full border border-border bg-card shadow-sm" style={{ boxShadow: thread.streaming ? `0 0 0 3px color-mix(in srgb, ${accent} 30%, transparent)` : undefined }}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={`/teachers/poses/${tch.id}/idle.webp`} alt={tch.name} className="h-[230%] w-full origin-top object-cover object-top" draggable={false} />
+        </div>
+        <div className="min-w-0 flex-1">
+          <div className="mb-2 flex items-center gap-2 text-[13px] font-semibold text-foreground">
+            {tch.name}
+            <span className="rounded-full px-2 py-0.5 text-[11px] font-medium text-foreground/70" style={{ background: `color-mix(in srgb, ${accent} 16%, transparent)` }}>{TEACHING_FORMATS[thread.teacherId]?.format}</span>
+          </div>
+          {blocks.length === 0 ? (
+            <div className="flex items-center gap-2 text-[15px] text-muted-foreground">
+              <span className="flex gap-1"><i className="h-2 w-2 animate-bounce rounded-full bg-foreground/50 [animation-delay:-0.3s]" /><i className="h-2 w-2 animate-bounce rounded-full bg-foreground/50 [animation-delay:-0.15s]" /><i className="h-2 w-2 animate-bounce rounded-full bg-foreground/50" /></span>
+              <span className="animate-pulse">Thinking…</span>
+            </div>
+          ) : (
+            <BoardAnswerView
+              blocks={blocks} activeIdx={active ? activeIdx : -1} streaming={thread.streaming} accent={accent}
+              gated={thread.teacherId === 'coach'} revealed={revealed}
+              onReveal={i => onReveal(thread.id, i)} setBlockRef={active ? setRef : undefined}
+            />
+          )}
+        </div>
       </div>
     </section>
   );
