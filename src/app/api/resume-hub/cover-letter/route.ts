@@ -53,9 +53,10 @@ Return ONLY the complete cover letter text with clean markdown formatting. No co
       return NextResponse.json({ success: true, coverLetter: coverLetter.trim(), source: 'ai' });
     }
 
-    // Fallback template if Gemini API key is missing or call fails
-    const fallbackCoverLetter = generateFallbackCoverLetter(resumeText, jobTitle, company, tone);
-    return NextResponse.json({ success: true, coverLetter: fallbackCoverLetter, source: 'template' });
+    return NextResponse.json(
+      { success: false, error: 'The AI service is not reachable right now, so no cover letter was written. Please try again in a minute.' },
+      { status: 503 }
+    );
 
   } catch (error: any) {
     return NextResponse.json(

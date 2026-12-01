@@ -47,31 +47,8 @@ Return ONLY valid JSON without markdown fences.`;
 
     const userPrompt = `Resume text to analyze:\n${text.slice(0, 12000)}`;
 
-    const fallbackAnalysis = (): ResumeAnalysisResult => {
-      // Basic heuristic keyword extraction if offline
-      const lowercase = text.toLowerCase();
-      const detectedSkills: string[] = [];
-      const keywords = [
-        'Python', 'JavaScript', 'TypeScript', 'React', 'Next.js', 'Node.js',
-        'SQL', 'PostgreSQL', 'AWS', 'Docker', 'Git', 'Machine Learning',
-        'Java', 'C++', 'Tailwind', 'REST APIs', 'GraphQL'
-      ];
-      keywords.forEach((k) => {
-        if (lowercase.includes(k.toLowerCase())) detectedSkills.push(k);
-      });
-
-      return {
-        skills: detectedSkills.length > 0 ? detectedSkills : ['Software Engineering', 'Problem Solving', 'Data Structures'],
-        experienceLevel: lowercase.includes('senior') || lowercase.includes('lead') ? 'senior' : 'mid',
-        suggestedRoles: ['Software Engineer', 'Full-Stack Developer', 'Frontend Engineer'],
-        summary: 'Technical professional with verified software development and applied engineering background.',
-        strengths: ['Demonstrated problem solving abilities', 'Full-stack engineering proficiency', 'Modern framework experience'],
-        improvements: ['Include more quantified business impact metrics (e.g. % improvements, user counts)', 'Add explicit technical certifications', 'Optimize header keyword hierarchy for ATS'],
-        searchKeywords: detectedSkills.length > 0 ? detectedSkills.slice(0, 5) : ['Software Engineer', 'Developer'],
-        atsScore: 78,
-        atsGaps: ['Add quantifiable business metrics to project descriptions', 'Standardize skill category headings'],
-      };
-    };
+    // No canned results: if the AI providers are unreachable we say so instead of showing made-up scores.
+    const fallbackAnalysis = (): ResumeAnalysisResult => { throw new Error('AI_UNAVAILABLE'); };
 
     const analysis = await generateStructuredJSON<ResumeAnalysisResult>(
       systemPrompt,
@@ -85,9 +62,10 @@ Return ONLY valid JSON without markdown fences.`;
     });
   } catch (error: any) {
     console.error('Resume analysis error:', error);
+    const down = error?.message === 'AI_UNAVAILABLE';
     return NextResponse.json(
-      { success: false, error: error?.message || 'Failed to analyze resume.' },
-      { status: 500 }
+      { success: false, error: down ? 'The AI service is not reachable right now, so no analysis was produced. Please try again in a minute.' : (error?.message || 'Failed to analyze resume.') },
+      { status: down ? 503 : 500 }
     );
   }
 }

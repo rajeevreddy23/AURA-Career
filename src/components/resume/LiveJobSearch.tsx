@@ -67,6 +67,7 @@ export const LiveJobSearch: React.FC = () => {
   const [searchSummary, setSearchSummary] = useState<string>('');
   const [searchLinks, setSearchLinks] = useState<{ site: string; url: string }[]>([]);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [sourceStatus, setSourceStatus] = useState<{ name: string; ok: boolean; count: number; error?: string }[]>([]);
 
   // Cover Letter Modal State
   const [activeCoverLetterJob, setActiveCoverLetterJob] = useState<LiveJob | null>(null);
@@ -127,6 +128,7 @@ export const LiveJobSearch: React.FC = () => {
         logUserActivity({ type: 'jobs', title: `Searched jobs: ${roleInput}`, detail: `${(data.data.jobs || []).length} live matches`, xp: 5 });
         setSearchSummary(data.data.summary || '');
         setSearchLinks(Array.isArray(data.data.searchLinks) ? data.data.searchLinks : []);
+        setSourceStatus(Array.isArray(data.data.sources) ? data.data.sources : []);
       } else {
         setErrorMsg(data.error || 'Failed to fetch live job listings.');
       }
@@ -480,6 +482,20 @@ export const LiveJobSearch: React.FC = () => {
           <Button onClick={() => { setMinMatchFilter(0); executeJobSearch(); }} size="sm" variant="outline" className="border-border text-xs">
             Reset Filters & Search Again
           </Button>
+        </div>
+      )}
+
+      {/* Live source status */}
+      {!isLoading && sourceStatus.length > 0 && (
+        <div className="rounded-2xl bg-card border border-border p-4">
+          <p className="text-xs font-semibold text-foreground mb-2">Live sources</p>
+          <div className="flex flex-wrap gap-2">
+            {sourceStatus.map((x) => (
+              <span key={x.name} title={x.error || ''} className={`px-2.5 py-1 rounded-lg text-[11px] border ${x.ok ? 'border-emerald-500/40 text-emerald-600 dark:text-emerald-300' : 'border-border text-muted-foreground'}`}>
+                {x.name}: {x.ok ? `${x.count} found` : (x.error || 'unavailable')}
+              </span>
+            ))}
+          </div>
         </div>
       )}
 

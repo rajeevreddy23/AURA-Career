@@ -73,7 +73,7 @@ Background: ${background || content}`;
   ).catch(() => null);
   if (text) return text.replace(/^```\w*\n?|```$/g, '').trim();
 
-  return buildLocalImprovement(section, content, mode, background);
+  throw new Error('AI_UNAVAILABLE');
 }
 
 export async function POST(request: NextRequest) {
@@ -95,9 +95,10 @@ export async function POST(request: NextRequest) {
       data: { improved },
     });
   } catch (error: any) {
+    const down = error?.message === 'AI_UNAVAILABLE';
     return NextResponse.json(
-      { success: false, error: error?.message || 'Failed to improve content.' },
-      { status: 500 }
+      { success: false, error: down ? 'The AI service is not reachable right now. Please try again in a minute.' : (error?.message || 'Failed to improve content.') },
+      { status: down ? 503 : 500 }
     );
   }
 }

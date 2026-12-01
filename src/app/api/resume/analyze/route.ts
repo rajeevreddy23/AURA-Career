@@ -103,9 +103,7 @@ Return ONLY a JSON object with this exact JSON structure (no markdown tags, no w
       return NextResponse.json({ success: true, source, analysis: normalizeAnalysis(raw, resumeText, targetRole, targetJobDescription) });
     }
 
-    // Heuristic Fallback Analysis if API key is not present or API call fails
-    const fallbackAnalysis = generateFallbackAnalysis(resumeText, targetRole, targetJobDescription);
-    return NextResponse.json({ success: true, source: 'heuristic', analysis: fallbackAnalysis });
+    return NextResponse.json({ error: 'The AI service is not reachable right now, so the resume was not analyzed. Please try again in a minute.' }, { status: 503 });
 
   } catch (error: any) {
     return NextResponse.json({ error: error.message || 'Analysis failed' }, { status: 500 });
