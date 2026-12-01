@@ -14,7 +14,9 @@ const SOURCE_TAGS = {
 
 function normalizeText(value: unknown): string {
   if (typeof value !== 'string') return '';
-  return value.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  return value
+    .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&nbsp;/g, ' ')
+    .replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
 }
 
 function deduplicateJobs(jobs: Array<any>, seen: Set<string>, allJobs: Array<any>) {
@@ -106,7 +108,7 @@ function deriveTags(roles: string[], skills: string[]): string[] {
 
 const GENERIC_ROLE_WORDS = new Set([
   'developer', 'engineer', 'software', 'analyst', 'manager', 'designer', 'scientist',
-  'junior', 'senior', 'lead', 'principal', 'staff', 'full', 'stack', 'frontend',
+  'systems', 'system', 'services', 'solutions', 'junior', 'senior', 'lead', 'principal', 'staff', 'full', 'stack', 'frontend',
   'backend', 'architect', 'specialist', 'associate', 'director', 'head', 'intern',
   'internship', 'golang', 'ios', 'data', 'product', 'remote', 'offshore', 'onsite',
 ]);
@@ -115,7 +117,7 @@ function roleHeadWords(roles: string[]): string[] {
   const words = new Set<string>();
   for (const role of roles) {
     for (const w of role.toLowerCase().replace(/[^a-z0-9+#.-]+/g, ' ').split(/\s+/)) {
-      if (w.length > 2 && !GENERIC_ROLE_WORDS.has(w)) words.add(w);
+      if ((w.length > 2 || w === 'ai' || w === 'ml') && !GENERIC_ROLE_WORDS.has(w)) words.add(w);
     }
   }
   return [...words];
@@ -201,7 +203,8 @@ export async function POST(request: NextRequest) {
     const searchSkills: string[] = Array.isArray(skills) ? skills.slice(0, 8) : [];
     const searchLocation: string = typeof location === 'string' ? location : '';
     const region = regionOf(searchLocation);
-    const primaryRole = searchRoles[0];
+    // API search terms: drop qualifiers like "– Multi-Agent Systems" so boards return their real matches
+    const primaryRole = (searchRoles[0].split(/[–—|\/(,]| - /)[0] || searchRoles[0]).trim();
     const query = [primaryRole, ...searchSkills].slice(0, 6).join(' ');
     const tags = deriveTags(searchRoles, searchSkills);
     const jobs: Job[] = [];
@@ -214,7 +217,12 @@ export async function POST(request: NextRequest) {
       matchScore: computeMatch(title, fullDescription, searchSkills, searchRoles),
     });
     // keep a listing when it matches the skills/role; if a board matched nothing, relax to the role words only
-    const relevant = (hay: string) => matchesQuery(hay, searchSkills, searchRoles) || matchesQuery(hay, [], searchRoles);
+    const relevant = (hay: string) => {
+      const titlePart = hay.slice(0, 90);
+      if (matchesQuery(titlePart, searchSkills, searchRoles)) return true;
+      const hits = searchSkills.filter((t) => { const x = t.trim().toLowerCase(); return x.length > 1 && (x.includes(' ') ? hay.toLowerCase().includes(x) : boundaryRegex(x).test(hay)); }).length;
+      return hits >= 3;
+    };
 
     const run = async (name: string, fn: () => Promise<Job[]>) => {
       try { const out = await fn(); deduplicateJobs(out, seen, jobs); statuses.push({ name, ok: true, count: out.length }); }
@@ -269,7 +277,7 @@ export async function POST(request: NextRequest) {
       }),
     ]);
 
-    const ranked = jobs.filter(j => j.url).sort((a, b) => b.matchScore - a.matchScore).slice(0, 30);
+    const ranked = jobs.filter(j => j.url && j.matchScore >= 20).sort((a, b) => b.matchScore - a.matchScore).slice(0, 30);
 
     // Real job-board searches for the same role (we never invent listings: everything in `jobs` came from a live API)
     const where = region === 'remote' ? 'remote' : region === 'india' ? 'India' : region === 'us' ? 'United States' : region === 'europe' ? 'Europe' : (searchLocation || 'remote');

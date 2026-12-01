@@ -206,7 +206,7 @@ export const LiveJobSearch: React.FC = () => {
                     Live AI Career Matcher
                   </h2>
                   <p className="text-xs text-muted-foreground mt-0.5">
-                    Querying Remotive, RemoteOK, Arbeitnow, Adzuna & live web indices in real-time.
+                    Querying Remotive, RemoteOK, Arbeitnow, Jobicy, Himalayas & Adzuna in real time.
                   </p>
                 </div>
               </div>

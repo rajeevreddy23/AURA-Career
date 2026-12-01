@@ -59,7 +59,7 @@ export const ResumeHub: React.FC = () => {
             </div>
             <div className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-card border border-border shadow-inner text-xs font-medium text-foreground">
               <Globe className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-              <span>4 Live Job Boards</span>
+              <span>6 Live Job Boards</span>
             </div>
             <div className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-card border border-border shadow-inner text-xs font-medium text-foreground">
               <Brain className="h-3.5 w-3.5 text-cyan-600 dark:text-cyan-400" />
