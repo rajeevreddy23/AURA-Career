@@ -1,5 +1,6 @@
 'use client';
 
+import { motion } from 'framer-motion';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Copy, Eye, Lock, Loader2, Pencil, Play, RotateCcw, Terminal } from 'lucide-react';
 import { HighlightedCode } from './codeHighlight';
@@ -212,7 +213,9 @@ export function BoardAnswerView({ blocks, activeIdx, streaming, accent, gated, r
         if (hidden.has(i)) return null;
         const active = i === activeIdx;
         const wrap = (child: React.ReactNode) => (
-          <div key={i} ref={el => setBlockRef?.(i, el)} className={`relative scroll-mt-24 rounded-xl transition-all duration-300 ${active ? 'bg-primary/[0.06] pl-3 -ml-3 before:absolute before:left-0 before:top-1 before:bottom-1 before:w-[3px] before:rounded-full before:bg-primary' : ''}`}>{child}</div>
+          <motion.div key={i} ref={el => setBlockRef?.(i, el)}
+            initial={{ opacity: 0, y: 14, filter: 'blur(3px)' }} animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }} transition={{ duration: 0.45, ease: 'easeOut' }}
+            className={`relative scroll-mt-24 rounded-xl transition-all duration-300 ${active ? 'bg-primary/[0.07] pl-3 -ml-3 shadow-[0_0_0_1px_hsl(var(--primary)/0.18),0_8px_30px_-12px_hsl(var(--primary)/0.35)] before:absolute before:left-0 before:top-1 before:bottom-1 before:w-[3px] before:rounded-full before:bg-primary' : ''}`}>{child}</motion.div>
         );
         const last = i === blocks.length - 1 && streaming;
         switch (b.t) {
@@ -226,7 +229,7 @@ export function BoardAnswerView({ blocks, activeIdx, streaming, accent, gated, r
               );
             }
             return wrap(b.level === 2
-              ? <h2 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl"><span className="mr-2 inline-block h-5 w-1 rounded-full align-[-3px]" style={{ background: accent }} /><Inline text={b.text} /></h2>
+              ? <div><h2 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl"><motion.span initial={{ scaleY: 0 }} animate={{ scaleY: 1 }} transition={{ duration: 0.4 }} className="mr-2 inline-block h-5 w-1 origin-bottom rounded-full align-[-3px]" style={{ background: accent }} /><Inline text={b.text} /></h2><motion.div initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ duration: 0.8, delay: 0.15, ease: 'easeOut' }} className="mt-1.5 h-[3px] w-24 origin-left rounded-full" style={{ background: `linear-gradient(90deg, ${accent}, transparent)` }} /></div>
               : <h3 className="text-[15px] font-semibold tracking-tight" style={{ color: `color-mix(in srgb, ${accent} 62%, hsl(var(--foreground)))` }}><Inline text={b.text} /></h3>);
           case 'p':
             return wrap(<p className="text-[15px] leading-7 text-foreground/90"><Inline text={b.text} />{last && <span className="ml-0.5 inline-block h-4 w-[3px] animate-pulse bg-primary align-middle" />}</p>);
@@ -235,10 +238,10 @@ export function BoardAnswerView({ blocks, activeIdx, streaming, accent, gated, r
             return wrap(
               <List className={`space-y-1.5 pl-1 text-[15px] leading-7 text-foreground/90 ${b.t === 'ol' ? 'list-none' : 'list-none'}`}>
                 {b.items.map((it, k) => (
-                  <li key={k} className="flex gap-3">
+                  <motion.li key={k} initial={{ opacity: 0, x: -12 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.35, delay: Math.min(k, 8) * 0.09 }} className="flex gap-3">
                     <span className="mt-[3px] grid h-5 w-5 shrink-0 place-items-center rounded-full text-[11px] font-bold text-white" style={{ background: `color-mix(in srgb, ${accent} 82%, #000)` }}>{b.t === 'ol' ? k + 1 : '•'}</span>
                     <span><Inline text={it} /></span>
-                  </li>
+                  </motion.li>
                 ))}
               </List>
             );
