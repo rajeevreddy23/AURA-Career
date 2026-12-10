@@ -1,0 +1,6 @@
+{
+  "concept": [{ "id": "c1", "topic": "recursion", "course": "Python Programming", "question": "Why does a recursive function need a base case?" }],
+  "coding":  [{ "id": "k1", "language": "python", "code": "def avg(xs):\n    return sum(xs)/len(xs)\nprint(avg([]))" }],
+  "quiz":    [{ "id": "z1", "topic": "Loops and branching", "course": "Python Programming", "count": 5 }],
+  "resume":  [{ "id": "r1", "humanScore": 70, "resume": "Python, FastAPI, React projects ...", "jd": "AI Engineer: Python, LLM, FastAPI ..." }]
+}
