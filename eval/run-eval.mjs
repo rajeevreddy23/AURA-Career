@@ -5,11 +5,18 @@ import fs from 'node:fs';
 const base = (process.argv[2] || 'http://localhost:3000').replace(/\/$/, '');
 const tasks = JSON.parse(fs.readFileSync(process.argv[3] || 'eval/tasks.json', 'utf8'));
 const pct = (a, p) => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.ceil((p / 100) * s.length) - 1)]; };
+// Resume support: reuse successful results from a previous run
+const prev = fs.existsSync('eval/results.json') ? JSON.parse(fs.readFileSync('eval/results.json', 'utf8')) : [];
+const prevOk = (task, id, variant = '') => prev.find(r => r.task === task && r.id === id && (r.variant || '') === variant && r.ok);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
 const post = async (path, body) => {
+  for (let a = 0; a < 4; a++) { const r = await post1(path, body); if (r.status !== 0 && r.status < 500) return r; console.log(`  retry ${a + 1} (${r.text.slice(0, 60)})`); await sleep(5000 * (a + 1)); if (a === 3) return r; }
+};
+const post1 = async (path, body) => {
   const t0 = Date.now();
   try {
     const r = await fetch(base + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(90000) });
-    const text = await r.text();
+    const text = await Promise.race([r.text(), sleep(120000).then(() => { throw new Error('body timeout'); })]);
     return { ok: r.ok, ms: Date.now() - t0, status: r.status, text };
   } catch (e) { return { ok: false, ms: Date.now() - t0, status: 0, text: String(e) }; }
 };
@@ -18,12 +25,15 @@ const results = [];
 for (const q of tasks.concept || []) {
   for (const ctx of ['with_context', 'no_context']) {
     const body = { question: q.question, teacherId: q.teacherId || 'professor', courseTitle: ctx === 'with_context' ? q.course : 'this course', history: ctx === 'with_context' ? (q.history || []) : [] };
+    const old = prevOk('concept', q.id, ctx); if (old) { results.push(old); continue; }
     const r = await post('/api/classroom/answer', body);
+    console.log(`concept ${q.id} ${ctx} ${r.ok ? 'ok' : 'FAIL'} ${r.ms}ms`);
     results.push({ task: 'concept', id: q.id, variant: ctx, topic: q.topic, ok: r.ok && r.text.length > 40, ms: r.ms, output: r.text });
   }
 }
 // 2) Coding tasks (code with a known error; rater checks diagnosis and fix)
 for (const c of tasks.coding || []) {
+  { const old = prevOk('coding', c.id); if (old) { results.push(old); continue; } }
   const r = await post('/api/explain-code', { code: c.code, language: c.language || 'python', question: 'Find and fix the error in this code.' });
   results.push({ task: 'coding', id: c.id, ok: r.ok, ms: r.ms, output: r.text });
 }

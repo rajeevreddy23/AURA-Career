@@ -1,0 +1,1070 @@
+{
+  "concept": [
+    {
+      "id": "c01",
+      "topic": "Python syntax",
+      "course": "Python Programming",
+      "teacherId": "professor",
+      "question": "What is the difference between a list and a tuple in Python?",
+      "history": [
+        {
+          "role": "student",
+          "text": "We are studying Python syntax today."
+        }
+      ]
+    },
+    {
+      "id": "c02",
+      "topic": "Python syntax",
+      "course": "Python Programming",
+      "teacherId": "professor",
+      "question": "Why does Python use indentation instead of braces?",
+      "history": [
+        {
+          "role": "student",
+          "text": "We are studying Python syntax today."
+        }
+      ]
+    },
+    {
+      "id": "c03",
+      "topic": "Python syntax",
+      "course": "Python Programming",
+      "teacherId": "professor",
+      "question": "What does the 'is' operator check, and how is it different from '=='?",
+      "history": [
+        {
+          "role": "student",
+          "text": "We are studying Python syntax today."
+        }
+      ]
+    },
+    {
+      "id": "c04",
+      "topic": "Python syntax",
+      "course": "Python Programming",
+      "teacherId": "professor",
+      "question": "What is a f-string and why is it useful?",
+      "history": [
+        {
+          "role": "student",
+          "text": "We are studying Python syntax today."
+        }
+      ]
+    },
+    {
+      "id": "c05",
+      "topic": "Python syntax",
+      "course": "Python Programming",
+      "teacherId": "professor",
+      "question": "What happens when you assign one list variable to another and then modify it?",
+      "history": [
+        {
+          "role": "student",
+          "text": "We are studying Python syntax today."
+        }
+      ]
+    },
+    {
+      "id": "c06",
+      "topic": "Python syntax",
+      "course": "Python Programming",
+      "teacherId": "professor",
+      "question": "What is the difference between 'None' and an empty string?",
+      "history": [
+        {
+          "role": "student",
+          "text": "We are studying Python syntax today."
+        }
+      ]
+    },
+    {
+      "id": "c07",
+      "topic": "Python syntax",
+      "course": "Python Programming",
+      "teacherId": "professor",
+      "question": "Why is a mutable default argument like def f(x=[]) a common bug?",
+      "history": [
+        {
+          "role": "student",
+          "text": "We are studying Python syntax today."
+        }
+      ]
+    },
+    {
+      "id": "c08",
+      "topic": "Python syntax",
+      "course": "Python Programming",
+      "teacherId": "professor",
+      "question": "What does the 'pass' statement do?",
+      "history": [
+        {
+          "role": "student",
+          "text": "We are studying Python syntax today."
+        }
+      ]
+    },
+    {
+      "id": "c09",
+      "topic": "Python syntax",
+      "course": "Python Programming",
+      "teacherId": "professor",
+      "question": "How do *args and **kwargs work?",
+      "history": [
+        {
+          "role": "student",
+          "text": "We are studying Python syntax today."
+        }
+      ]
+    },
+    {
+      "id": "c10",
+      "topic": "Python syntax",
+      "course": "Python Programming",
+      "teacherId": "professor",
+      "question": "What is the difference between '/' and '//' in Python 3?",
+      "history": [
+        {
+          "role": "student",
+          "text": "We are studying Python syntax today."
+        }
+      ]
+    },
+    {
+      "id": "c11",
+      "topic": "Loops and branching",
+      "course": "Python Programming",
+      "teacherId": "professor",
+      "question": "When should you use a while loop instead of a for loop?",
+      "history": [
+        {
+          "role": "student",
+          "text": "We are studying Loops and branching today."
+        }
+      ]
+    },
+    {
+      "id": "c12",
+      "topic": "Loops and branching",
+      "course": "Python Programming",
+      "teacherId": "professor",
+      "question": "What does 'break' do inside a nested loop?",
+      "history": [
+        {
+          "role": "student",
+          "text": "We are studying Loops and branching today."
+        }
+      ]
+    },
+    {
+      "id": "c13",
+      "topic": "Loops and branching",
+      "course": "Python Programming",
+      "teacherId": "professor",
+      "question": "What is the purpose of the 'else' clause on a for loop?",
+      "history": [
+        {
+          "role": "student",
+          "text": "We are studying Loops and branching today."
+        }
+      ]
+    },
+    {
+      "id": "c14",
+      "topic": "Loops and branching",
+      "course": "Python Programming",
+      "teacherId": "professor",
+      "question": "How does 'continue' change the flow of a loop?",
+      "history": [
+        {
+          "role": "student",
+          "text": "We are studying Loops and branching today."
+        }
+      ]
+    },
+    {
+      "id": "c15",
+      "topic": "Loops and branching",
+      "course": "Python Programming",
+      "teacherId": "professor",
+      "question": "What does range(2, 10, 3) produce, and why?",
+      "history": [
+        {
+          "role": "student",
+          "text": "We are studying Loops and branching today."
+        }
+      ]
+    },
+    {
+      "id": "c16",
+      "topic": "Loops and branching",
+      "course": "Python Programming",
+      "teacherId": "professor",
+      "question": "How can you loop over a list with both index and value?",
+      "history": [
+        {
+          "role": "student",
+          "text": "We are studying Loops and branching today."
+        }
+      ]
+    },
+    {
+      "id": "c17",
+      "topic": "Loops and branching",
+      "course": "Python Programming",
+      "teacherId": "professor",
+      "question": "What is an infinite loop and how can it be avoided?",
+      "history": [
+        {
+          "role": "student",
+          "text": "We are studying Loops and branching today."
+        }
+      ]
+    },
+    {
+      "id": "c18",
+      "topic": "Loops and branching",
+      "course": "Python Programming",
+      "teacherId": "professor",
+      "question": "How does short-circuit evaluation work in 'and' and 'or'?",
+      "history": [
+        {
+          "role": "student",
+          "text": "We are studying Loops and branching today."
+        }
+      ]
+    },
+    {
+      "id": "c19",
+      "topic": "Loops and branching",
+      "course": "Python Programming",
+      "teacherId": "professor",
+      "question": "What is the difference between 'elif' and a nested 'if' inside 'else'?",
+      "history": [
+        {
+          "role": "student",
+          "text": "We are studying Loops and branching today."
+        }
+      ]
+    },
+    {
+      "id": "c20",
+      "topic": "Loops and branching",
+      "course": "Python Programming",
+      "teacherId": "professor",
+      "question": "How does a list comprehension relate to a for loop?",
+      "history": [
+        {
+          "role": "student",
+          "text": "We are studying Loops and branching today."
+        }
+      ]
+    },
+    {
+      "id": "c21",
+      "topic": "Data structures",
+      "course": "Python Programming",
+      "teacherId": "professor",
+      "question": "When would you use a dictionary instead of a list?",
+      "history": [
+        {
+          "role": "student",
+          "text": "We are studying Data structures today."
+        }
+      ]
+    },
+    {
+      "id": "c22",
+      "topic": "Data structures",
+      "course": "Python Programming",
+      "teacherId": "professor",
+      "question": "Why are dictionary lookups fast on average?",
+      "history": [
+        {
+          "role": "student",
+          "text": "We are studying Data structures today."
+        }
+      ]
+    },
+    {
+      "id": "c23",
+      "topic": "Data structures",
+      "course": "Python Programming",
+      "teacherId": "professor",
+      "question": "What is the difference between a set and a list?",
+      "history": [
+        {
+          "role": "student",
+          "text": "We are studying Data structures today."
+        }
+      ]
+    },
+    {
+      "id": "c24",
+      "topic": "Data structures",
+      "course": "Python Programming",
+      "teacherId": "professor",
+      "question": "How does a stack differ from a queue?",
+      "history": [
+        {
+          "role": "student",
+          "text": "We are studying Data structures today."
+        }
+      ]
+    },
+    {
+      "id": "c25",
+      "topic": "Data structures",
+      "course": "Python Programming",
+      "teacherId": "professor",
+      "question": "Why is collections.deque better than a list for a queue?",
+      "history": [
+        {
+          "role": "student",
+          "text": "We are studying Data structures today."
+        }
+      ]
+    },
+    {
+      "id": "c26",
+      "topic": "Data structures",
+      "course": "Python Programming",
+      "teacherId": "professor",
+      "question": "What is the time complexity of searching an unsorted list?",
+      "history": [
+        {
+          "role": "student",
+          "text": "We are studying Data structures today."
+        }
+      ]
+    },
+    {
+      "id": "c27",
+      "topic": "Data structures",
+      "course": "Python Programming",
+      "teacherId": "professor",
+      "question": "Why must dictionary keys be hashable?",
+      "history": [
+        {
+          "role": "student",
+          "text": "We are studying Data structures today."
+        }
+      ]
+    },
+    {
+      "id": "c28",
+      "topic": "Data structures",
+      "course": "Python Programming",
+      "teacherId": "professor",
+      "question": "What is the difference between a shallow copy and a deep copy?",
+      "history": [
+        {
+          "role": "student",
+          "text": "We are studying Data structures today."
+        }
+      ]
+    },
+    {
+      "id": "c29",
+      "topic": "Data structures",
+      "course": "Python Programming",
+      "teacherId": "professor",
+      "question": "How does binary search work and what does it require?",
+      "history": [
+        {
+          "role": "student",
+          "text": "We are studying Data structures today."
+        }
+      ]
+    },
+    {
+      "id": "c30",
+      "topic": "Data structures",
+      "course": "Python Programming",
+      "teacherId": "professor",
+      "question": "When is a linked list better than an array?",
+      "history": [
+        {
+          "role": "student",
+          "text": "We are studying Data structures today."
+        }
+      ]
+    },
+    {
+      "id": "c31",
+      "topic": "Recursion",
+      "course": "Python Programming",
+      "teacherId": "professor",
+      "question": "Why does a recursive function need a base case?",
+      "history": [
+        {
+          "role": "student",
+          "text": "We are studying Recursion today."
+        }
+      ]
+    },
+    {
+      "id": "c32",
+      "topic": "Recursion",
+      "course": "Python Programming",
+      "teacherId": "professor",
+      "question": "What is a stack overflow in the context of recursion?",
+      "history": [
+        {
+          "role": "student",
+          "text": "We are studying Recursion today."
+        }
+      ]
+    },
+    {
+      "id": "c33",
+      "topic": "Recursion",
+      "course": "Python Programming",
+      "teacherId": "professor",
+      "question": "How does the call stack work during recursion?",
+      "history": [
+        {
+          "role": "student",
+          "text": "We are studying Recursion today."
+        }
+      ]
+    },
+    {
+      "id": "c34",
+      "topic": "Recursion",
+      "course": "Python Programming",
+      "teacherId": "professor",
+      "question": "Compare a recursive and an iterative factorial function.",
+      "history": [
+        {
+          "role": "student",
+          "text": "We are studying Recursion today."
+        }
+      ]
+    },
+    {
+      "id": "c35",
+      "topic": "Recursion",
+      "course": "Python Programming",
+      "teacherId": "professor",
+      "question": "Why is the naive recursive Fibonacci function slow?",
+      "history": [
+        {
+          "role": "student",
+          "text": "We are studying Recursion today."
+        }
+      ]
+    },
+    {
+      "id": "c36",
+      "topic": "Recursion",
+      "course": "Python Programming",
+      "teacherId": "professor",
+      "question": "What is memoization and how does it help recursion?",
+      "history": [
+        {
+          "role": "student",
+          "text": "We are studying Recursion today."
+        }
+      ]
+    },
+    {
+      "id": "c37",
+      "topic": "Recursion",
+      "course": "Python Programming",
+      "teacherId": "professor",
+      "question": "What is tail recursion, and does Python optimise it?",
+      "history": [
+        {
+          "role": "student",
+          "text": "We are studying Recursion today."
+        }
+      ]
+    },
+    {
+      "id": "c38",
+      "topic": "Recursion",
+      "course": "Python Programming",
+      "teacherId": "professor",
+      "question": "How would you reverse a string recursively?",
+      "history": [
+        {
+          "role": "student",
+          "text": "We are studying Recursion today."
+        }
+      ]
+    },
+    {
+      "id": "c39",
+      "topic": "Recursion",
+      "course": "Python Programming",
+      "teacherId": "professor",
+      "question": "How does recursion help in traversing a tree?",
+      "history": [
+        {
+          "role": "student",
+          "text": "We are studying Recursion today."
+        }
+      ]
+    },
+    {
+      "id": "c40",
+      "topic": "Recursion",
+      "course": "Python Programming",
+      "teacherId": "professor",
+      "question": "What is Python's default recursion limit and why does it exist?",
+      "history": [
+        {
+          "role": "student",
+          "text": "We are studying Recursion today."
+        }
+      ]
+    },
+    {
+      "id": "c41",
+      "topic": "Object-oriented programming",
+      "course": "Python Programming",
+      "teacherId": "professor",
+      "question": "What is the difference between a class and an object?",
+      "history": [
+        {
+          "role": "student",
+          "text": "We are studying Object-oriented programming today."
+        }
+      ]
+    },
+    {
+      "id": "c42",
+      "topic": "Object-oriented programming",
+      "course": "Python Programming",
+      "teacherId": "professor",
+      "question": "What does the __init__ method do?",
+      "history": [
+        {
+          "role": "student",
+          "text": "We are studying Object-oriented programming today."
+        }
+      ]
+    },
+    {
+      "id": "c43",
+      "topic": "Object-oriented programming",
+      "course": "Python Programming",
+      "teacherId": "professor",
+      "question": "What is 'self' in a Python method?",
+      "history": [
+        {
+          "role": "student",
+          "text": "We are studying Object-oriented programming today."
+        }
+      ]
+    },
+    {
+      "id": "c44",
+      "topic": "Object-oriented programming",
+      "course": "Python Programming",
+      "teacherId": "professor",
+      "question": "What is inheritance and why is it useful?",
+      "history": [
+        {
+          "role": "student",
+          "text": "We are studying Object-oriented programming today."
+        }
+      ]
+    },
+    {
+      "id": "c45",
+      "topic": "Object-oriented programming",
+      "course": "Python Programming",
+      "teacherId": "professor",
+      "question": "What is method overriding?",
+      "history": [
+        {
+          "role": "student",
+          "text": "We are studying Object-oriented programming today."
+        }
+      ]
+    },
+    {
+      "id": "c46",
+      "topic": "Object-oriented programming",
+      "course": "Python Programming",
+      "teacherId": "professor",
+      "question": "What is the difference between a class attribute and an instance attribute?",
+      "history": [
+        {
+          "role": "student",
+          "text": "We are studying Object-oriented programming today."
+        }
+      ]
+    },
+    {
+      "id": "c47",
+      "topic": "Object-oriented programming",
+      "course": "Python Programming",
+      "teacherId": "professor",
+      "question": "What is encapsulation, and how does Python indicate private attributes?",
+      "history": [
+        {
+          "role": "student",
+          "text": "We are studying Object-oriented programming today."
+        }
+      ]
+    },
+    {
+      "id": "c48",
+      "topic": "Object-oriented programming",
+      "course": "Python Programming",
+      "teacherId": "professor",
+      "question": "What is polymorphism? Give an example.",
+      "history": [
+        {
+          "role": "student",
+          "text": "We are studying Object-oriented programming today."
+        }
+      ]
+    },
+    {
+      "id": "c49",
+      "topic": "Object-oriented programming",
+      "course": "Python Programming",
+      "teacherId": "professor",
+      "question": "What does super() do?",
+      "history": [
+        {
+          "role": "student",
+          "text": "We are studying Object-oriented programming today."
+        }
+      ]
+    },
+    {
+      "id": "c50",
+      "topic": "Object-oriented programming",
+      "course": "Python Programming",
+      "teacherId": "professor",
+      "question": "What are __str__ and __repr__ used for?",
+      "history": [
+        {
+          "role": "student",
+          "text": "We are studying Object-oriented programming today."
+        }
+      ]
+    }
+  ],
+  "coding": [
+    {
+      "id": "k01",
+      "fault_type": "exception",
+      "fault": "ZeroDivisionError",
+      "language": "python",
+      "code": "def avg(xs):\n    return sum(xs)/len(xs)\nprint(avg([]))"
+    },
+    {
+      "id": "k02",
+      "fault_type": "exception",
+      "fault": "IndexError",
+      "language": "python",
+      "code": "nums=[1,2,3]\nfor i in range(len(nums)+1):\n    print(nums[i])"
+    },
+    {
+      "id": "k03",
+      "fault_type": "exception",
+      "fault": "KeyError",
+      "language": "python",
+      "code": "ages={'a':20}\nprint(ages['b'])"
+    },
+    {
+      "id": "k04",
+      "fault_type": "exception",
+      "fault": "TypeError",
+      "language": "python",
+      "code": "age=21\nprint('Age: '+age)"
+    },
+    {
+      "id": "k05",
+      "fault_type": "exception",
+      "fault": "NameError",
+      "language": "python",
+      "code": "def greet():\n    print(mesage)\nmessage='hi'\ngreet()"
+    },
+    {
+      "id": "k06",
+      "fault_type": "exception",
+      "fault": "AttributeError",
+      "language": "python",
+      "code": "x=[3,1,2]\nx=x.sort()\nprint(x.reverse())"
+    },
+    {
+      "id": "k07",
+      "fault_type": "exception",
+      "fault": "RecursionError",
+      "language": "python",
+      "code": "def fact(n):\n    return n*fact(n-1)\nprint(fact(5))"
+    },
+    {
+      "id": "k08",
+      "fault_type": "exception",
+      "fault": "ValueError",
+      "language": "python",
+      "code": "n=int('12a')\nprint(n*2)"
+    },
+    {
+      "id": "k09",
+      "fault_type": "exception",
+      "fault": "UnboundLocalError",
+      "language": "python",
+      "code": "count=0\ndef inc():\n    count+=1\ninc()"
+    },
+    {
+      "id": "k10",
+      "fault_type": "exception",
+      "fault": "TypeError",
+      "language": "python",
+      "code": "def add(a,b):\n    return a+b\nprint(add(1))"
+    },
+    {
+      "id": "k11",
+      "fault_type": "exception",
+      "fault": "IndentationError",
+      "language": "python",
+      "code": "def f():\nreturn 1\nprint(f())"
+    },
+    {
+      "id": "k12",
+      "fault_type": "exception",
+      "fault": "TypeError",
+      "language": "python",
+      "code": "d={[1,2]:'x'}\nprint(d)"
+    },
+    {
+      "id": "k13",
+      "fault_type": "exception",
+      "fault": "ModuleNotFoundError",
+      "language": "python",
+      "code": "import maths\nprint(maths.sqrt(4))"
+    },
+    {
+      "id": "k14",
+      "fault_type": "exception",
+      "fault": "AttributeError",
+      "language": "python",
+      "code": "class A:\n    def __init__(self):\n        val=5\nprint(A().val)"
+    },
+    {
+      "id": "k15",
+      "fault_type": "exception",
+      "fault": "StopIteration",
+      "language": "python",
+      "code": "it=iter([1])\nnext(it)\nprint(next(it))"
+    },
+    {
+      "id": "k16",
+      "fault_type": "wrong_output",
+      "fault": "off-by-one sum 1..n",
+      "language": "python",
+      "code": "def total(n):\n    return sum(range(n))\nprint(total(5))  # expected 15"
+    },
+    {
+      "id": "k17",
+      "fault_type": "wrong_output",
+      "fault": "max starts at 0",
+      "language": "python",
+      "code": "def mx(xs):\n    m=0\n    for x in xs:\n        if x>m: m=x\n    return m\nprint(mx([-3,-1,-7]))  # expected -1"
+    },
+    {
+      "id": "k18",
+      "fault_type": "wrong_output",
+      "fault": "integer division",
+      "language": "python",
+      "code": "def mean(a,b):\n    return (a+b)//2\nprint(mean(3,4))  # expected 3.5"
+    },
+    {
+      "id": "k19",
+      "fault_type": "wrong_output",
+      "fault": "wrong comparison in is_even",
+      "language": "python",
+      "code": "def is_even(n):\n    return n%2==1\nprint(is_even(4))  # expected True"
+    },
+    {
+      "id": "k20",
+      "fault_type": "wrong_output",
+      "fault": "mutable default",
+      "language": "python",
+      "code": "def add(x,acc=[]):\n    acc.append(x)\n    return acc\nadd(1)\nprint(add(2))  # expected [2]"
+    },
+    {
+      "id": "k21",
+      "fault_type": "wrong_output",
+      "fault": "string reverse slice",
+      "language": "python",
+      "code": "def rev(s):\n    return s[::1]\nprint(rev('abc'))  # expected 'cba'"
+    },
+    {
+      "id": "k22",
+      "fault_type": "wrong_output",
+      "fault": "is vs ==",
+      "language": "python",
+      "code": "a=[1,2]\nb=[1,2]\nprint(a is b)  # expected True (same values)"
+    },
+    {
+      "id": "k23",
+      "fault_type": "wrong_output",
+      "fault": "count vowels misses uppercase",
+      "language": "python",
+      "code": "def vowels(s):\n    return sum(c in 'aeiou' for c in s)\nprint(vowels('AEi'))  # expected 3"
+    },
+    {
+      "id": "k24",
+      "fault_type": "wrong_output",
+      "fault": "binary search bound",
+      "language": "python",
+      "code": "def bs(a,t):\n    lo,hi=0,len(a)-1\n    while lo<hi:\n        m=(lo+hi)//2\n        if a[m]==t: return m\n        if a[m]<t: lo=m+1\n        else: hi=m-1\n    return -1\nprint(bs([1,3,5],5))  # expected 2"
+    },
+    {
+      "id": "k25",
+      "fault_type": "wrong_output",
+      "fault": "factorial base case",
+      "language": "python",
+      "code": "def fact(n):\n    if n==0: return 0\n    return n*fact(n-1)\nprint(fact(4))  # expected 24"
+    },
+    {
+      "id": "k26",
+      "fault_type": "wrong_output",
+      "fault": "list copy aliasing",
+      "language": "python",
+      "code": "a=[1,2,3]\nb=a\nb.append(4)\nprint(a)  # expected [1,2,3]"
+    },
+    {
+      "id": "k27",
+      "fault_type": "wrong_output",
+      "fault": "palindrome case",
+      "language": "python",
+      "code": "def pal(s):\n    return s==s[::-1]\nprint(pal('Madam'))  # expected True"
+    },
+    {
+      "id": "k28",
+      "fault_type": "wrong_output",
+      "fault": "fizzbuzz order",
+      "language": "python",
+      "code": "for i in [15]:\n    if i%3==0: print('Fizz')\n    elif i%5==0: print('Buzz')\n    elif i%15==0: print('FizzBuzz')  # expected FizzBuzz"
+    },
+    {
+      "id": "k29",
+      "fault_type": "wrong_output",
+      "fault": "average of grades rounding",
+      "language": "python",
+      "code": "grades=[90,85,77]\nprint(int(sum(grades)/len(grades)))  # expected 84.0 (one decimal)"
+    },
+    {
+      "id": "k30",
+      "fault_type": "wrong_output",
+      "fault": "class attribute shared",
+      "language": "python",
+      "code": "class Bag:\n    items=[]\n    def add(self,x): self.items.append(x)\na=Bag();b=Bag();a.add(1)\nprint(b.items)  # expected []"
+    }
+  ],
+  "quiz": [
+    {
+      "id": "z01",
+      "topic": "Python syntax",
+      "course": "Python Programming",
+      "count": 5
+    },
+    {
+      "id": "z02",
+      "topic": "Loops and branching",
+      "course": "Python Programming",
+      "count": 5
+    },
+    {
+      "id": "z03",
+      "topic": "Data structures",
+      "course": "Python Programming",
+      "count": 5
+    },
+    {
+      "id": "z04",
+      "topic": "Recursion",
+      "course": "Python Programming",
+      "count": 5
+    },
+    {
+      "id": "z05",
+      "topic": "Object-oriented programming",
+      "course": "Python Programming",
+      "count": 5
+    },
+    {
+      "id": "z06",
+      "topic": "Python syntax: strings",
+      "course": "Python Programming",
+      "count": 5
+    },
+    {
+      "id": "z07",
+      "topic": "Recursion and memoization",
+      "course": "Python Programming",
+      "count": 5
+    },
+    {
+      "id": "z08",
+      "topic": "Classes and inheritance",
+      "course": "Python Programming",
+      "count": 5
+    },
+    {
+      "id": "z09",
+      "topic": "Dictionaries and sets",
+      "course": "Python Programming",
+      "count": 5
+    },
+    {
+      "id": "z10",
+      "topic": "Loops with lists",
+      "course": "Python Programming",
+      "count": 5
+    }
+  ],
+  "resume": [
+    {
+      "id": "r01",
+      "synthetic": true,
+      "humanScore": null,
+      "resume": "Name: Synthetic Candidate 01\nEducation: B.Tech in Computer Science, 2026\nSkills: Python, PyTorch, LLM, LangChain, FastAPI, Docker, vector databases, prompt engineering, AWS, SQL, Next.js\nProjects: Built a project using Python, PyTorch, LLM. Built a second project using LangChain, FastAPI.\nInternship: 3-month internship working with Python and Next.js.",
+      "jd": "AI Engineer (fresher). Required skills: Python, PyTorch, LLM, LangChain, FastAPI, Docker, vector databases, prompt engineering. Good communication and teamwork."
+    },
+    {
+      "id": "r02",
+      "synthetic": true,
+      "humanScore": null,
+      "resume": "Name: Synthetic Candidate 02\nEducation: B.Tech in Computer Science, 2026\nSkills: Python, PyTorch, LLM, LangChain, FastAPI, Docker, React, Node.js, HTML\nProjects: Built a project using Python, PyTorch, LLM. Built a second project using LangChain, FastAPI.\nInternship: 3-month internship working with Python and HTML.",
+      "jd": "AI Engineer (fresher). Required skills: Python, PyTorch, LLM, LangChain, FastAPI, Docker, vector databases, prompt engineering. Good communication and teamwork."
+    },
+    {
+      "id": "r03",
+      "synthetic": true,
+      "humanScore": null,
+      "resume": "Name: Synthetic Candidate 03\nEducation: B.Tech in Computer Science, 2026\nSkills: Python, PyTorch, LLM, TypeScript, Tailwind CSS, React\nProjects: Built a project using Python, PyTorch, LLM. Built a second project using TypeScript, Tailwind CSS.\nInternship: 3-month internship working with Python and React.",
+      "jd": "AI Engineer (fresher). Required skills: Python, PyTorch, LLM, LangChain, FastAPI, Docker, vector databases, prompt engineering. Good communication and teamwork."
+    },
+    {
+      "id": "r04",
+      "synthetic": true,
+      "humanScore": null,
+      "resume": "Name: Synthetic Candidate 04\nEducation: B.Tech in Computer Science, 2026\nSkills: Python, statistics, scikit-learn, React\nProjects: Built a project using Python, statistics, scikit-learn. Built a second project using React.\nInternship: 3-month internship working with Python and React.",
+      "jd": "AI Engineer (fresher). Required skills: Python, PyTorch, LLM, LangChain, FastAPI, Docker, vector databases, prompt engineering. Good communication and teamwork."
+    },
+    {
+      "id": "r05",
+      "synthetic": true,
+      "humanScore": null,
+      "resume": "Name: Synthetic Candidate 05\nEducation: B.Tech in Computer Science, 2026\nSkills: Python, pandas, scikit-learn, SQL, statistics, machine learning, data visualization, Tableau, Node.js, Next.js, CSS\nProjects: Built a project using Python, pandas, scikit-learn. Built a second project using SQL, statistics.\nInternship: 3-month internship working with Python and CSS.",
+      "jd": "Data Scientist (fresher). Required skills: Python, pandas, scikit-learn, SQL, statistics, machine learning, data visualization, Tableau. Good communication and teamwork."
+    },
+    {
+      "id": "r06",
+      "synthetic": true,
+      "humanScore": null,
+      "resume": "Name: Synthetic Candidate 06\nEducation: B.Tech in Computer Science, 2026\nSkills: Python, pandas, scikit-learn, SQL, statistics, machine learning, Node.js, Docker, Spring Boot\nProjects: Built a project using Python, pandas, scikit-learn. Built a second project using SQL, statistics.\nInternship: 3-month internship working with Python and Spring Boot.",
+      "jd": "Data Scientist (fresher). Required skills: Python, pandas, scikit-learn, SQL, statistics, machine learning, data visualization, Tableau. Good communication and teamwork."
+    },
+    {
+      "id": "r07",
+      "synthetic": true,
+      "humanScore": null,
+      "resume": "Name: Synthetic Candidate 07\nEducation: B.Tech in Computer Science, 2026\nSkills: Python, pandas, scikit-learn, CSS, Next.js, React\nProjects: Built a project using Python, pandas, scikit-learn. Built a second project using CSS, Next.js.\nInternship: 3-month internship working with Python and React.",
+      "jd": "Data Scientist (fresher). Required skills: Python, pandas, scikit-learn, SQL, statistics, machine learning, data visualization, Tableau. Good communication and teamwork."
+    },
+    {
+      "id": "r08",
+      "synthetic": true,
+      "humanScore": null,
+      "resume": "Name: Synthetic Candidate 08\nEducation: B.Tech in Computer Science, 2026\nSkills: Python, Spring Boot, TypeScript, Docker\nProjects: Built a project using Python, Spring Boot, TypeScript. Built a second project using Docker.\nInternship: 3-month internship working with Python and Docker.",
+      "jd": "Data Scientist (fresher). Required skills: Python, pandas, scikit-learn, SQL, statistics, machine learning, data visualization, Tableau. Good communication and teamwork."
+    },
+    {
+      "id": "r09",
+      "synthetic": true,
+      "humanScore": null,
+      "resume": "Name: Synthetic Candidate 09\nEducation: B.Tech in Computer Science, 2026\nSkills: React, Node.js, TypeScript, REST APIs, MongoDB, Git, Docker, AWS, Java, Kubernetes, Python\nProjects: Built a project using React, Node.js, TypeScript. Built a second project using REST APIs, MongoDB.\nInternship: 3-month internship working with React and Python.",
+      "jd": "Full Stack Developer (fresher). Required skills: React, Node.js, TypeScript, REST APIs, MongoDB, Git, Docker, AWS. Good communication and teamwork."
+    },
+    {
+      "id": "r10",
+      "synthetic": true,
+      "humanScore": null,
+      "resume": "Name: Synthetic Candidate 10\nEducation: B.Tech in Computer Science, 2026\nSkills: React, Node.js, TypeScript, REST APIs, MongoDB, Git, FastAPI, Java, PostgreSQL\nProjects: Built a project using React, Node.js, TypeScript. Built a second project using REST APIs, MongoDB.\nInternship: 3-month internship working with React and PostgreSQL.",
+      "jd": "Full Stack Developer (fresher). Required skills: React, Node.js, TypeScript, REST APIs, MongoDB, Git, Docker, AWS. Good communication and teamwork."
+    },
+    {
+      "id": "r11",
+      "synthetic": true,
+      "humanScore": null,
+      "resume": "Name: Synthetic Candidate 11\nEducation: B.Tech in Computer Science, 2026\nSkills: React, Node.js, TypeScript, scikit-learn, Tailwind CSS, LangChain\nProjects: Built a project using React, Node.js, TypeScript. Built a second project using scikit-learn, Tailwind CSS.\nInternship: 3-month internship working with React and LangChain.",
+      "jd": "Full Stack Developer (fresher). Required skills: React, Node.js, TypeScript, REST APIs, MongoDB, Git, Docker, AWS. Good communication and teamwork."
+    },
+    {
+      "id": "r12",
+      "synthetic": true,
+      "humanScore": null,
+      "resume": "Name: Synthetic Candidate 12\nEducation: B.Tech in Computer Science, 2026\nSkills: React, scikit-learn, pandas, Tailwind CSS\nProjects: Built a project using React, scikit-learn, pandas. Built a second project using Tailwind CSS.\nInternship: 3-month internship working with React and Tailwind CSS.",
+      "jd": "Full Stack Developer (fresher). Required skills: React, Node.js, TypeScript, REST APIs, MongoDB, Git, Docker, AWS. Good communication and teamwork."
+    },
+    {
+      "id": "r13",
+      "synthetic": true,
+      "humanScore": null,
+      "resume": "Name: Synthetic Candidate 13\nEducation: B.Tech in Computer Science, 2026\nSkills: Java, Spring Boot, PostgreSQL, REST APIs, microservices, Kafka, Docker, Kubernetes, FastAPI, HTML, pandas\nProjects: Built a project using Java, Spring Boot, PostgreSQL. Built a second project using REST APIs, microservices.\nInternship: 3-month internship working with Java and pandas.",
+      "jd": "Backend Developer (fresher). Required skills: Java, Spring Boot, PostgreSQL, REST APIs, microservices, Kafka, Docker, Kubernetes. Good communication and teamwork."
+    },
+    {
+      "id": "r14",
+      "synthetic": true,
+      "humanScore": null,
+      "resume": "Name: Synthetic Candidate 14\nEducation: B.Tech in Computer Science, 2026\nSkills: Java, Spring Boot, PostgreSQL, REST APIs, microservices, Kafka, TypeScript, scikit-learn, MongoDB\nProjects: Built a project using Java, Spring Boot, PostgreSQL. Built a second project using REST APIs, microservices.\nInternship: 3-month internship working with Java and MongoDB.",
+      "jd": "Backend Developer (fresher). Required skills: Java, Spring Boot, PostgreSQL, REST APIs, microservices, Kafka, Docker, Kubernetes. Good communication and teamwork."
+    },
+    {
+      "id": "r15",
+      "synthetic": true,
+      "humanScore": null,
+      "resume": "Name: Synthetic Candidate 15\nEducation: B.Tech in Computer Science, 2026\nSkills: Java, Spring Boot, PostgreSQL, TypeScript, HTML, Node.js\nProjects: Built a project using Java, Spring Boot, PostgreSQL. Built a second project using TypeScript, HTML.\nInternship: 3-month internship working with Java and Node.js.",
+      "jd": "Backend Developer (fresher). Required skills: Java, Spring Boot, PostgreSQL, REST APIs, microservices, Kafka, Docker, Kubernetes. Good communication and teamwork."
+    },
+    {
+      "id": "r16",
+      "synthetic": true,
+      "humanScore": null,
+      "resume": "Name: Synthetic Candidate 16\nEducation: B.Tech in Computer Science, 2026\nSkills: Java, CSS, React, scikit-learn\nProjects: Built a project using Java, CSS, React. Built a second project using scikit-learn.\nInternship: 3-month internship working with Java and scikit-learn.",
+      "jd": "Backend Developer (fresher). Required skills: Java, Spring Boot, PostgreSQL, REST APIs, microservices, Kafka, Docker, Kubernetes. Good communication and teamwork."
+    },
+    {
+      "id": "r17",
+      "synthetic": true,
+      "humanScore": null,
+      "resume": "Name: Synthetic Candidate 17\nEducation: B.Tech in Computer Science, 2026\nSkills: React, Next.js, TypeScript, Tailwind CSS, HTML, CSS, accessibility, testing, REST APIs, statistics, AWS\nProjects: Built a project using React, Next.js, TypeScript. Built a second project using Tailwind CSS, HTML.\nInternship: 3-month internship working with React and AWS.",
+      "jd": "Frontend Developer (fresher). Required skills: React, Next.js, TypeScript, Tailwind CSS, HTML, CSS, accessibility, testing. Good communication and teamwork."
+    },
+    {
+      "id": "r18",
+      "synthetic": true,
+      "humanScore": null,
+      "resume": "Name: Synthetic Candidate 18\nEducation: B.Tech in Computer Science, 2026\nSkills: React, Next.js, TypeScript, Tailwind CSS, HTML, CSS, Git, machine learning, statistics\nProjects: Built a project using React, Next.js, TypeScript. Built a second project using Tailwind CSS, HTML.\nInternship: 3-month internship working with React and statistics.",
+      "jd": "Frontend Developer (fresher). Required skills: React, Next.js, TypeScript, Tailwind CSS, HTML, CSS, accessibility, testing. Good communication and teamwork."
+    },
+    {
+      "id": "r19",
+      "synthetic": true,
+      "humanScore": null,
+      "resume": "Name: Synthetic Candidate 19\nEducation: B.Tech in Computer Science, 2026\nSkills: React, Next.js, TypeScript, MongoDB, Docker, LangChain\nProjects: Built a project using React, Next.js, TypeScript. Built a second project using MongoDB, Docker.\nInternship: 3-month internship working with React and LangChain.",
+      "jd": "Frontend Developer (fresher). Required skills: React, Next.js, TypeScript, Tailwind CSS, HTML, CSS, accessibility, testing. Good communication and teamwork."
+    },
+    {
+      "id": "r20",
+      "synthetic": true,
+      "humanScore": null,
+      "resume": "Name: Synthetic Candidate 20\nEducation: B.Tech in Computer Science, 2026\nSkills: React, scikit-learn, LangChain, Node.js\nProjects: Built a project using React, scikit-learn, LangChain. Built a second project using Node.js.\nInternship: 3-month internship working with React and Node.js.",
+      "jd": "Frontend Developer (fresher). Required skills: React, Next.js, TypeScript, Tailwind CSS, HTML, CSS, accessibility, testing. Good communication and teamwork."
+    }
+  ]
+}

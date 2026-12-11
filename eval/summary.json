@@ -1,0 +1,30 @@
+{
+  "requests": 160,
+  "success_rate_pct": 100,
+  "median_ms": 4237,
+  "p95_ms": 19266,
+  "quiz_schema_valid_pct": 100,
+  "resume_score_pearson_r": null,
+  "by_task": {
+    "concept": {
+      "n": 100,
+      "median_ms": 5059,
+      "p95_ms": 20311
+    },
+    "coding": {
+      "n": 30,
+      "median_ms": 4773,
+      "p95_ms": 13151
+    },
+    "quiz": {
+      "n": 10,
+      "median_ms": 2601,
+      "p95_ms": 12832
+    },
+    "resume": {
+      "n": 20,
+      "median_ms": 428,
+      "p95_ms": 1159
+    }
+  }
+}
