@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 
+export const maxDuration = 30;
+
 const ADZUNA_APP_ID = process.env.ADZUNA_APP_ID || '';
 const ADZUNA_API_KEY = process.env.ADZUNA_API_KEY || '';
 
@@ -26,6 +28,15 @@ function normalizeText(value: unknown): string {
   return value
     .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&nbsp;/g, ' ')
     .replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
+}
+
+// Some feeds (RemoteOK) send UTF-8 text that was decoded as Latin-1, e.g. "weâ\u0080\u0099re" for "we're".
+// Re-decode only when the string looks like that and holds no character above U+00FF.
+function fixMojibake(value: unknown): string {
+  if (typeof value !== 'string' || !/[\u00c2-\u00f4][\u0080-\u00bf]/.test(value)) return typeof value === 'string' ? value : '';
+  if (/[^\u0000-\u00ff]/.test(value)) return value;
+  const fixed = Buffer.from(value, 'latin1').toString('utf8');
+  return fixed.includes('\ufffd') ? value : fixed;
 }
 
 function deduplicateJobs(jobs: Array<any>, seen: Set<string>, allJobs: Array<any>) {
@@ -225,17 +236,28 @@ export async function POST(request: NextRequest) {
       postedDate: date ? (isNaN(new Date(date).getTime()) ? 'Recent' : new Date(date).toLocaleDateString()) : 'Recent',
       matchScore: computeMatch(title, fullDescription, searchSkills, searchRoles),
     });
-    // keep a listing when it matches the skills/role; if a board matched nothing, relax to the role words only
-    const relevant = (hay: string) => {
-      const titlePart = hay.slice(0, 90);
-      if (matchesQuery(titlePart, searchSkills, searchRoles)) return true;
-      const hits = searchSkills.filter((t) => { const x = t.trim().toLowerCase(); return x.length > 1 && (x.includes(' ') ? hay.toLowerCase().includes(x) : boundaryRegex(x).test(hay)); }).length;
-      return hits >= 3;
+    // keep a listing when its title names a skill or the role, or its full text names at least 3 skills (all of them if fewer are given).
+    // Only the title counts for the first test, so a description that merely mentions "AI" no longer makes a match.
+    const skillTerms = searchSkills.map((t) => t.trim().toLowerCase()).filter((t) => t.length > 1);
+    const relevant = (title: string, rest: string) => {
+      if (matchesQuery(title, searchSkills, searchRoles)) return true;
+      if (skillTerms.length === 0) return false;
+      const hay = `${title} ${rest}`.toLowerCase();
+      const hits = skillTerms.filter((x) => (x.includes(' ') ? hay.includes(x) : boundaryRegex(x).test(hay))).length;
+      return hits >= Math.min(3, skillTerms.length);
     };
 
-    const run = async (name: string, fn: () => Promise<Job[]>) => {
-      try { const out = await fn(); deduplicateJobs(out, seen, jobs); statuses.push({ name, ok: true, count: out.length }); }
-      catch (e: any) { statuses.push({ name, ok: false, count: 0, error: (e?.name === 'TimeoutError' ? 'timed out' : e?.message) || 'failed' }); }
+    // fn returns null when the source does not cover this search (e.g. a city board for a remote search); it is then left out of the status list
+    const run = async (name: string, fn: () => Promise<Job[] | null>) => {
+      try {
+        const out = await fn();
+        if (out === null) return;
+        deduplicateJobs(out, seen, jobs); statuses.push({ name, ok: true, count: out.length });
+      } catch (e: any) {
+        const error = (e?.name === 'TimeoutError' ? 'timed out' : e?.message) || 'failed';
+        console.warn(`[resume-hub/jobs] ${name} failed: ${error}`);
+        statuses.push({ name, ok: false, count: 0, error });
+      }
     };
     const getJson = async (url: string, init?: RequestInit) => {
       const r = await timedFetch(url, init); if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json();
@@ -245,43 +267,51 @@ export async function POST(request: NextRequest) {
       // Remotive: remote jobs in every category (search by role)
       run('Remotive', async () => {
         const d = await getJson(`https://remotive.com/api/remote-jobs?search=${encodeURIComponent(primaryRole)}&limit=60`);
-        return (d.jobs || []).filter((j: any) => locationOk(region === 'remote' ? 'any' : region, normalizeText(j.candidate_required_location)) && relevant(`${normalizeText(j.title)} ${normalizeText(j.tags?.join(' '))} ${normalizeText(j.description)}`))
+        return (d.jobs || []).filter((j: any) => locationOk(region === 'remote' ? 'any' : region, normalizeText(j.candidate_required_location)) && relevant(normalizeText(j.title), `${normalizeText(j.tags?.join(' '))} ${normalizeText(j.description)}`))
           .slice(0, 14).map((j: any) => mk(normalizeText(j.title), normalizeText(j.company_name), normalizeText(j.candidate_required_location) || 'Remote', SOURCE_TAGS.remotive, normalizeText(j.description), j.url || '', j.publication_date));
       }),
       run('RemoteOK', async () => {
         const d = await getJson(`https://remoteok.com/api${tags.length ? `?tags=${tags[0]}` : ''}`, { headers: { 'User-Agent': 'Mozilla/5.0' } });
-        return (Array.isArray(d) ? d.slice(1) : []).filter((j: any) => locationOk(region === 'remote' ? 'any' : region, normalizeText(j.location)) && relevant(`${normalizeText(j.position)} ${normalizeText(j.tags?.join(' '))} ${normalizeText(j.description)}`))
-          .slice(0, 14).map((j: any) => mk(normalizeText(j.position), normalizeText(j.company), normalizeText(j.location) || 'Remote', SOURCE_TAGS.remoteok, normalizeText(j.description), j.apply_url || (j.slug ? `https://remoteok.com/remote-jobs/${j.slug}` : j.url || ''), j.date));
+        const t = (v: unknown) => normalizeText(fixMojibake(v));
+        return (Array.isArray(d) ? d.slice(1) : []).filter((j: any) => locationOk(region === 'remote' ? 'any' : region, t(j.location)) && relevant(t(j.position), `${t(j.tags?.join(' '))} ${t(j.description)}`))
+          .slice(0, 14).map((j: any) => mk(t(j.position), t(j.company), t(j.location) || 'Remote', SOURCE_TAGS.remoteok, t(j.description), j.apply_url || (j.slug ? `https://remoteok.com/remote-jobs/${j.slug}` : j.url || ''), j.date));
       }),
       run('Arbeitnow', async () => {
-        if (region === 'india' || region === 'us') return [];
+        if (region === 'india' || region === 'us') return null;
         const d = await getJson('https://www.arbeitnow.com/api/job-board-api');
-        return (d.data || []).filter((j: any) => (region !== 'remote' || j.remote) && relevant(`${normalizeText(j.title)} ${normalizeText(j.tags?.join(' '))} ${normalizeText(j.description)}`))
+        return (d.data || []).filter((j: any) => (region !== 'remote' || j.remote) && relevant(normalizeText(j.title), `${normalizeText(j.tags?.join(' '))} ${normalizeText(j.description)}`))
           .slice(0, 14).map((j: any) => mk(normalizeText(j.title), normalizeText(j.company_name), normalizeText(j.location) || (j.remote ? 'Remote' : ''), SOURCE_TAGS.arbeitnow, normalizeText(j.description), j.url || '', j.created_at ? j.created_at * 1000 : undefined));
       }),
       // Jobicy: remote jobs with a geography filter (India, USA, Europe)
       run('Jobicy', async () => {
         const geo = region === 'india' ? '&geo=india' : region === 'us' ? '&geo=usa' : region === 'europe' ? '&geo=europe' : '';
-        const d = await getJson(`https://jobicy.com/api/v2/remote-jobs?count=50${geo}&tag=${encodeURIComponent(primaryRole)}`);
-        return (d.jobs || []).filter((j: any) => relevant(`${normalizeText(j.jobTitle)} ${normalizeText(j.jobIndustry)} ${normalizeText(j.jobExcerpt)}`))
+        // Jobicy's tag works best as one keyword: try the role's own word, the first skill, then the full role, and keep the first that returns jobs
+        const words = roleHeadWords(searchRoles);
+        const candidates = [...new Set([words[0], searchSkills[0]?.trim(), primaryRole].filter((w): w is string => !!w && w.length > 1))];
+        const fetched = await Promise.all(candidates.map((tag) => getJson(`https://jobicy.com/api/v2/remote-jobs?count=50${geo}&tag=${encodeURIComponent(tag)}`).then((d: any) => d.jobs || [], (e: any) => e as Error)));
+        if (fetched.every((r) => r instanceof Error)) throw fetched[0];
+        const list: any[] = (fetched.find((r) => Array.isArray(r) && r.length > 0) as any[]) || [];
+        return list.filter((j: any) => relevant(normalizeText(j.jobTitle), `${normalizeText(j.jobIndustry)} ${normalizeText(j.jobExcerpt)}`))
           .slice(0, 14).map((j: any) => mk(normalizeText(j.jobTitle), normalizeText(j.companyName), normalizeText(Array.isArray(j.jobGeo) ? j.jobGeo.join(', ') : j.jobGeo) || 'Remote', SOURCE_TAGS.jobicy, normalizeText(j.jobDescription || j.jobExcerpt), j.url || '', j.pubDate));
       }),
       // Himalayas: remote jobs, with country restrictions
       run('Himalayas', async () => {
         const d = await getJson(`https://himalayas.app/jobs/api/search?q=${encodeURIComponent(primaryRole)}&sort=recent`);
-        return (d.jobs || []).filter((j: any) => locationOk(region === 'remote' ? 'any' : region, (j.locationRestrictions || []).join(', ') || 'worldwide') && relevant(`${normalizeText(j.title)} ${normalizeText((j.categories || []).join(' '))} ${normalizeText(j.excerpt)}`))
+        return (d.jobs || []).filter((j: any) => locationOk(region === 'remote' ? 'any' : region, (j.locationRestrictions || []).join(', ') || 'worldwide') && relevant(normalizeText(j.title), `${normalizeText((j.categories || []).join(' '))} ${normalizeText(j.excerpt)}`))
           .slice(0, 14).map((j: any) => mk(normalizeText(j.title), normalizeText(j.companyName), (j.locationRestrictions || []).join(', ') || 'Remote (worldwide)', SOURCE_TAGS.himalayas, normalizeText(j.description || j.excerpt), j.applicationLink || j.guid || '', j.pubDate ? j.pubDate * 1000 : undefined));
       }),
       // The Muse: on-site and hybrid roles by city (free, no key). India searches every tier-1/2/3 city.
       run('The Muse', async () => {
-        if (region !== 'india' && region !== 'us' && region !== 'europe') return [];
+        if (region !== 'india' && region !== 'us' && region !== 'europe') return null;
         const cities = region === 'india' ? INDIA_CITIES.map(c => c.name) : region === 'us' ? ['New York City, NY', 'San Francisco, CA', 'Seattle, WA'] : ['London, United Kingdom', 'Berlin, Germany'];
         const out: Job[] = [];
-        const results = await Promise.all(cities.map(c => getJson(`https://www.themuse.com/api/public/jobs?page=0&descending=true&location=${encodeURIComponent(c)}`).catch(() => ({ results: [] }))));
+        const results = await Promise.all(cities.map(c => getJson(`https://www.themuse.com/api/public/jobs?page=0&descending=true&location=${encodeURIComponent(c)}`).catch((e: any) => e as Error)));
+        // report the board as failing when every city request failed, instead of showing "0 found"
+        if (results.every((r) => r instanceof Error)) throw new Error(`unreachable (${(results[0] as Error).name === 'TimeoutError' ? 'timed out' : (results[0] as Error).message})`);
         results.forEach((d: any, i: number) => {
+          if (d instanceof Error) return;
           for (const j of d.results || []) {
-            const hay = `${normalizeText(j.name)} ${normalizeText((j.categories || []).map((c: any) => c.name).join(' '))} ${normalizeText(j.contents)}`;
-            if (!relevant(hay)) continue;
+            if (!relevant(normalizeText(j.name), `${normalizeText((j.categories || []).map((c: any) => c.name).join(' '))} ${normalizeText(j.contents)}`)) continue;
             const loc = (j.locations || []).map((l: any) => l.name).join(' / ') || cities[i];
             out.push(mk(normalizeText(j.name), normalizeText(j.company?.name), loc, SOURCE_TAGS.themuse, normalizeText(j.contents), j.refs?.landing_page || '', j.publication_date));
           }
@@ -290,7 +320,7 @@ export async function POST(request: NextRequest) {
       }),
       // Adzuna: on-site and hybrid jobs; the country follows the chosen location
       run('Adzuna', async () => {
-        if (!ADZUNA_APP_ID || !ADZUNA_API_KEY) throw new Error('not configured (set ADZUNA_APP_ID and ADZUNA_API_KEY)');
+        if (!ADZUNA_APP_ID || !ADZUNA_API_KEY) return null; // off until ADZUNA_APP_ID and ADZUNA_API_KEY are set on Vercel
         const countries = region === 'india' ? ['in'] : region === 'europe' ? ['gb', 'de'] : region === 'us' ? ['us'] : ['in', 'us'];
         const where = region === 'remote' || region === 'any' ? '' : /^(india|us|europe)$/i.test(searchLocation) ? '' : searchLocation;
         const out: Job[] = [];
