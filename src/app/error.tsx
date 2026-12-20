@@ -25,6 +25,9 @@ export default function ErrorPage({
         <p className="text-muted-foreground">
           An unexpected error occurred. Please try again later.
         </p>
+        {error?.message && (
+          <p className="text-xs text-muted-foreground break-words">Details: {error.message.slice(0, 300)}</p>
+        )}
         <Button variant="primary" onClick={reset}>
           Try Again
         </Button>

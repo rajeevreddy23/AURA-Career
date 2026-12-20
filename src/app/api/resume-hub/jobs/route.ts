@@ -333,7 +333,9 @@ export async function POST(request: NextRequest) {
     ]);
 
     const ts = (j: Job) => { const t = Date.parse(j.postedDate); return isNaN(t) ? 0 : t; };
-    const ranked = jobs.filter(j => j.url && j.matchScore >= 20).sort((a, b) => (ts(b) - ts(a)) || (b.matchScore - a.matchScore)).slice(0, 40);
+    const ranked = jobs.filter(j => j.url && j.matchScore >= 20)
+      // best match first (the page says results are ranked by match), newest first among equal scores
+      .sort((a, b) => (b.matchScore - a.matchScore) || (ts(b) - ts(a))).slice(0, 40);
 
     // Real job-board searches for the same role (we never invent listings: everything in `jobs` came from a live API)
     const where = region === 'remote' ? 'remote' : region === 'india' ? 'India' : region === 'us' ? 'United States' : region === 'europe' ? 'Europe' : (searchLocation || 'remote');

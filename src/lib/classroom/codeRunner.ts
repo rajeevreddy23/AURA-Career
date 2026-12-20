@@ -69,7 +69,10 @@ const PY_WORKER_SRC = `
       await py.runPythonAsync(code);
     } catch (err) {
       // keep the useful end of the traceback: the line and the error message
-      error = String(err && err.message || err).split('\\n').filter(Boolean).slice(-4).join('\\n');
+      // keep the user's part of the traceback: from the last File "<exec>" line to the error message
+      const lines = String(err && err.message || err).split('\\n').filter(Boolean);
+      const at = lines.map(l => l.indexOf('File "<exec>"') >= 0).lastIndexOf(true);
+      error = (at >= 0 ? lines.slice(at) : lines.slice(-3)).join('\\n');
     }
     postMessage({ type: 'done', id, output: out.join('\\n'), error });
   };`;

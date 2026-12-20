@@ -15,7 +15,8 @@ export const APINEX_BASE = (process.env.APINEX_BASE_URL || 'https://apinex.bond/
 export const APINEX_MODELS = (process.env.APINEX_MODELS || 'gemini-3-8-flash,deepseek-v4-flash,free-gemini-3-8-flash').split(',').map(m => m.trim()).filter(Boolean);
 
 export function geminiModels(): string[] {
-  return [...(process.env.GEMINI_MODEL ? [process.env.GEMINI_MODEL] : []), 'gemini-flash-latest', 'gemini-2.5-flash'];
+  // 2.5 Flash first: gemini-flash-latest was often overloaded (503) or timing out in Dec 2026
+  return [...(process.env.GEMINI_MODEL ? [process.env.GEMINI_MODEL] : []), 'gemini-2.5-flash', 'gemini-flash-latest'];
 }
 
 export const GROQ_MODELS = ['openai/gpt-oss-120b', 'openai/gpt-oss-20b'];
@@ -151,6 +152,7 @@ async function callGemini(
         console.warn(`Gemini model ${model} returned ${res.status}:`, errData?.error?.message || res.statusText);
       }
     } catch (err: any) {
+      if (err?.name === 'TimeoutError') noteModelStatus('gemini', model, 503);
       console.warn(`Gemini call error on ${model}:`, err?.message || err);
     }
   }
@@ -211,6 +213,7 @@ async function callGroq(
         console.warn(`Groq model ${model} returned ${res.status}:`, errData?.error?.message || res.statusText);
       }
     } catch (err: any) {
+      if (err?.name === 'TimeoutError') noteModelStatus('groq', model, 503);
       console.warn(`Groq call error on ${model}:`, err?.message || err);
     }
   }
@@ -270,6 +273,7 @@ async function callOpenRouter(
         console.warn(`OpenRouter model ${model} returned ${res.status}:`, errData?.error?.message || res.statusText);
       }
     } catch (err: any) {
+      if (err?.name === 'TimeoutError') noteModelStatus('openrouter', model, 503);
       console.warn(`OpenRouter call error on ${model}:`, err?.message || err);
     }
   }
@@ -298,7 +302,8 @@ async function callApinex(systemPrompt: string, userPrompt: string, options: LLM
         const text = (await res.json())?.choices?.[0]?.message?.content;
         if (text && text.trim()) return text.trim();
       } else { noteModelStatus('apinex', model, res.status); console.warn(`APINEX ${model} returned ${res.status}`); }
-    } catch (err: any) { console.warn(`APINEX error on ${model}:`, err?.message || err); }
+    } catch (err: any) { if (err?.name === 'TimeoutError') noteModelStatus('apinex', model, 503);
+      console.warn(`APINEX error on ${model}:`, err?.message || err); }
   }
   return null;
 }
