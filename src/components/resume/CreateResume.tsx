@@ -44,6 +44,7 @@ import {
   ArrowUp,
   X,
 } from 'lucide-react';
+import { errorText } from '@/lib/utils';
 
 interface Education {
   id: string;
@@ -258,7 +259,7 @@ export const CreateResume: React.FC = () => {
         }
         toast.success('Section improved');
       } else {
-        toast.error(data.error || 'The AI could not improve this section. Please try again.');
+        toast.error(errorText(data?.error, 'The AI could not improve this section. Please try again.'));
       }
     } catch {
       toast.error('Could not reach the AI service. Check your connection and try again.');
@@ -304,7 +305,7 @@ export const CreateResume: React.FC = () => {
           } else if (section === 'summary') {
             updateField('summary', data.data.improved);
           }
-        } else if (!failed) failed = data.error || 'The AI could not write this section.';
+        } else if (!failed) failed = errorText(data?.error, 'The AI could not write this section.');
       }
       if (filled) toast.success(`Filled in ${filled} empty section${filled > 1 ? 's' : ''}`);
       else if (failed) toast.error(failed);
@@ -360,7 +361,7 @@ export const CreateResume: React.FC = () => {
           score: Number.isFinite(Number(analysis.atsScore)) ? Math.max(0, Math.min(100, Math.round(Number(analysis.atsScore)))) : Math.max(0, Math.min(100, score)),
         });
       } else {
-        toast.error(data.error || 'The ATS analysis did not come back. Please try again.');
+        toast.error(errorText(data?.error, 'The ATS analysis did not come back. Please try again.'));
       }
     } catch {
       toast.error('Could not reach the AI service. Check your connection and try again.');
@@ -392,7 +393,7 @@ export const CreateResume: React.FC = () => {
         setJobs(found);
         if (found.length === 0) toast('No matching jobs right now. Try adding more skills or another job title.');
       } else {
-        toast.error(data.error || 'Job search failed. Please try again.');
+        toast.error(errorText(data?.error, 'Job search failed. Please try again.'));
       }
     } catch {
       toast.error('Could not reach the job search. Check your connection and try again.');
@@ -598,7 +599,7 @@ export const CreateResume: React.FC = () => {
                               updateExperience(exp.id, 'description', data.data.improved);
                               toast.success('Description improved');
                             } else {
-                              toast.error(data.error || 'The AI could not improve this description. Please try again.');
+                              toast.error(errorText(data?.error, 'The AI could not improve this description. Please try again.'));
                             }
                           } catch { toast.error('Could not reach the AI service. Check your connection and try again.'); }
                           setIsImproving(null);

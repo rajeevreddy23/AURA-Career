@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import Link from 'next/link';
 import { copyText } from '@/lib/utils/clipboard';
+import { errorText } from '@/lib/utils';
 
 const STORAGE_KEY = 'aura_resume_analysis_cache';
 
@@ -109,7 +110,7 @@ export const SkillImprovementPlan: React.FC = () => {
       if (data.success && data.data?.improved) {
         setImprovedResult(data.data.improved);
       } else {
-        toast.error(data.error || 'The AI could not improve this text. Please try again.');
+        toast.error(errorText(data?.error, 'The AI could not improve this text. Please try again.'));
       }
     } catch (err) {
       console.error('Improve error:', err);

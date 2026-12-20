@@ -12,6 +12,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { CoverLetterGenerator } from './CoverLetterGenerator';
+import { errorText } from '@/lib/utils';
 
 export interface LiveJob {
   title: string;
@@ -139,7 +140,7 @@ export const LiveJobSearch: React.FC = () => {
         setSearchLinks(Array.isArray(data.data.searchLinks) ? data.data.searchLinks : []);
         setSourceStatus(Array.isArray(data.data.sources) ? data.data.sources : []);
       } else {
-        setErrorMsg(data.error || 'Failed to fetch live job listings.');
+        setErrorMsg(errorText(data?.error, 'Failed to fetch live job listings.'));
       }
     } catch (err: any) {
       setErrorMsg(err.message || 'Network error while fetching live jobs.');

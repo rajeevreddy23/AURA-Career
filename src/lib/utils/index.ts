@@ -143,3 +143,17 @@ export function throttle<T extends (...args: unknown[]) => unknown>(
     }
   };
 }
+
+/**
+ * Turns an API error into text. Vercel's own error replies (timeouts, crashes) are objects like
+ * { code, message }, and React crashes when it is asked to render an object.
+ */
+export function errorText(err: unknown, fallback: string): string {
+  if (typeof err === 'string' && err.trim()) return err;
+  if (err && typeof err === 'object' && typeof (err as { message?: unknown }).message === 'string') {
+    const m = (err as { message: string }).message;
+    if (/FUNCTION_INVOCATION_TIMEOUT|timed out/i.test(m) || (err as { code?: string }).code === 'FUNCTION_INVOCATION_TIMEOUT') return 'The AI took too long to answer. Please try again.';
+    return m || fallback;
+  }
+  return fallback;
+}

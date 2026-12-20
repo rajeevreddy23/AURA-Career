@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/Card';
 import { copyText } from '@/lib/utils/clipboard';
 import toast from 'react-hot-toast';
+import { errorText } from '@/lib/utils';
 
 interface CoverLetterGeneratorProps {
   isOpen: boolean;
@@ -58,7 +59,7 @@ export const CoverLetterGenerator: React.FC<CoverLetterGeneratorProps> = ({
         if (data.source === 'template') toast('The AI writer was unavailable, so this is a basic template. Edit it before sending, or try again.', { icon: '⚠️', duration: 7000 });
         logUserActivity({ type: 'cover-letter', title: `Cover letter: ${jobTitle}${company ? ` at ${company}` : ''}`, xp: 15 });
       } else {
-        setError(data.error || 'Failed to generate cover letter');
+        setError(errorText(data?.error, 'Failed to generate cover letter'));
       }
     } catch (err: any) {
       setError(err.message || 'Network error while generating cover letter.');

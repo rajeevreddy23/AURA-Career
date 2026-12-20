@@ -15,6 +15,7 @@ import {
   Search, MessageCircle, BookOpen, User, Shield, Code2, FileText, Headphones,
   ChevronRight, Bot, Send, X, Loader2, Briefcase,
 } from 'lucide-react';
+import { errorText } from '@/lib/utils';
 
 const CATEGORY_META: Record<string, { icon: React.ElementType; desc: string; color: string }> = {
   'Getting Started': { icon: BookOpen, desc: 'Learn the basics of AuraCareer', color: 'bg-blue-500/10 text-blue-500' },
@@ -44,7 +45,7 @@ function HelpChat({ onClose }: { onClose: () => void }) {
     try {
       const res = await fetch('/api/help-chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message, history }) });
       const data = await res.json().catch(() => null);
-      setMsgs(m => [...m, { role: 'assistant', content: res.ok && data?.reply ? data.reply : `Sorry — ${data?.error || 'I could not answer just now.'} You can also browse the FAQ below or use the [Contact page](/contact).` }]);
+      setMsgs(m => [...m, { role: 'assistant', content: res.ok && data?.reply ? data.reply : `Sorry — ${errorText(data?.error, 'I could not answer just now.')} You can also browse the FAQ below or use the [Contact page](/contact).` }]);
     } catch {
       setMsgs(m => [...m, { role: 'assistant', content: 'I could not reach the server. Check your connection and try again.' }]);
     } finally { setBusy(false); }

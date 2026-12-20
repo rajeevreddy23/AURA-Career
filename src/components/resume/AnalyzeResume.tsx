@@ -12,6 +12,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { extractTextFromPdf } from '@/lib/pdfParser';
+import { errorText } from '@/lib/utils';
 
 // --- Data Types ---
 export interface ScoreBreakdown {
@@ -195,7 +196,7 @@ export const AnalyzeResume: React.FC<AnalyzeResumeProps> = ({ onNavigateToJobs }
         saveToCache(data.analysis);
         recordResumeScore(Number(data.analysis.ats_score) || 0, targetRole || undefined);
       } else {
-        setErrorMsg(data.error || 'Failed to analyze resume. Please try again.');
+        setErrorMsg(errorText(data?.error, 'Failed to analyze resume. Please try again.'));
       }
     } catch (err: any) {
       clearInterval(interval);

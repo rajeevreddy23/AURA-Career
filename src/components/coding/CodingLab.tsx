@@ -14,6 +14,7 @@ import {
   Play, RotateCcw, Download, Copy, Check, ChevronDown,
   Loader2, AlertCircle, Terminal, Brain
 } from 'lucide-react';
+import { errorText } from '@/lib/utils';
 
 const MonacoEditor = dynamic(() => import('@monaco-editor/react'), { ssr: false });
 
@@ -367,7 +368,7 @@ export const CodingLab: React.FC<CodingLabProps> = ({
       });
       const data = await res.json().catch(() => null);
       if (res.ok && data?.explanation) { setAISuggestion(data.explanation); return; }
-      setAISuggestion(`**Could not get an explanation.** ${data?.error || 'The AI service did not respond.'} Click **AI Explain** to try again.`);
+      setAISuggestion(`**Could not get an explanation.** ${errorText(data?.error, 'The AI service did not respond.')} Click **AI Explain** to try again.`);
     } catch {
       setAISuggestion('**Could not reach the AI service.** Check your connection and click **AI Explain** again.');
     }
