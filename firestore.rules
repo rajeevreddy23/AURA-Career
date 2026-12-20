@@ -17,10 +17,13 @@ service cloud.firestore {
     // Users collection
     match /users/{userId} {
       allow read: if isAuthenticated() && (request.auth.uid == userId || hasRole('admin'));
-      allow create: if isAuthenticated() && request.auth.uid == userId;
+      // a new profile is always a student; nobody can make themselves admin or give themselves a plan
+      allow create: if isAuthenticated() && request.auth.uid == userId &&
+        request.resource.data.get('role', 'student') == 'student' &&
+        !('subscription' in request.resource.data);
       allow update: if isAuthenticated() && request.auth.uid == userId &&
         !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'subscription']);
-      allow delete: if hasRole('admin');
+      allow delete: if isAuthenticated() && (request.auth.uid == userId || hasRole('admin'));
     }
 
     // Courses collection

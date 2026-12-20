@@ -12,6 +12,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { useAuth } from '@/contexts/AuthContext';
+import { updateUserProfile } from '@/lib/firebase/auth';
 import { getUserStats, getUserCertificates, getUserStorageKey } from '@/lib/utils/userData';
 import { User, Mail, Calendar, MapPin, Globe, Edit2, Save, Award, BookOpen, Clock, Flame, Trophy, ShieldCheck } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -40,11 +41,12 @@ export default function ProfilePage() {
 
     // Saved per account (or for the guest profile when signed out)
     try {
-      setUserBio(localStorage.getItem(getUserStorageKey('bio', user?.uid)) || '');
-      setUserLocation(localStorage.getItem(getUserStorageKey('location', user?.uid)) || '');
-      setUserWebsite(localStorage.getItem(getUserStorageKey('website', user?.uid)) || '');
+      const p: any = profile || {};
+      setUserBio(localStorage.getItem(getUserStorageKey('bio', user?.uid)) || p.bio || '');
+      setUserLocation(localStorage.getItem(getUserStorageKey('location', user?.uid)) || p.location || '');
+      setUserWebsite(localStorage.getItem(getUserStorageKey('website', user?.uid)) || p.website || '');
     } catch {}
-  }, [user]);
+  }, [user, profile]);
 
   const handleSaveProfile = () => {
     let site = userWebsite.trim();
@@ -56,7 +58,11 @@ export default function ProfilePage() {
       localStorage.setItem(getUserStorageKey('website', user?.uid), site);
       setUserWebsite(site);
       setIsEditing(false);
-      toast.success(user ? 'Profile saved' : 'Profile saved in this browser. Log in to keep it with your account.');
+      if (user) {
+        // also keep it on the account so it follows the user to other devices
+        updateUserProfile(user.uid, { bio: userBio.trim(), location: userLocation.trim(), website: site } as any).catch(() => {});
+      }
+      toast.success(user ? 'Profile saved' : 'Profile saved in this browser only. Log in first if you want it on your account.');
     } catch {
       toast.error('Could not save your profile.');
     }
@@ -68,6 +74,13 @@ export default function ProfilePage() {
     { icon: Flame, label: 'Day Streak', value: `${userStats.dailyStreak}` },
     { icon: Trophy, label: 'Active Courses', value: String(userStats.inProgressCount + userStats.completedCount) },
   ];
+
+  // createdAt comes back from Firestore as a Timestamp, which new Date() can't read
+  const joinedLabel = (() => {
+    const raw: any = profile?.createdAt;
+    const d: Date | null = raw?.toDate ? raw.toDate() : raw ? new Date(raw) : user?.metadata?.creationTime ? new Date(user.metadata.creationTime) : null;
+    return d && !isNaN(d.getTime()) ? d.toLocaleDateString() : 'Recently';
+  })();
 
   const studentName =
     user?.displayName || profile?.displayName || user?.email?.split('@')[0] || 'Learner';
@@ -83,7 +96,7 @@ export default function ProfilePage() {
               <div className="h-32 bg-gradient-to-r from-primary via-purple-500 to-amber-500" />
               <CardContent className="relative -mt-16">
                 <div className="flex flex-col sm:flex-row items-start sm:items-end gap-6">
-                  <Avatar src={profile?.photoURL} fallback={studentName} size="2xl" className="border-4 border-background" />
+                  <Avatar src={profile?.photoURL || user?.photoURL || undefined} fallback={studentName} size="2xl" className="border-4 border-background" />
                   <div className="flex-1 pt-4 sm:pt-0">
                     <div className="flex items-center gap-3">
                       <h1 className="text-2xl font-bold">{studentName}</h1>
@@ -96,7 +109,7 @@ export default function ProfilePage() {
                     <div className="flex items-center gap-4 mt-2 text-sm text-muted-foreground">
                       <span className="flex items-center gap-1">
                         <Calendar className="h-3.5 w-3.5" />
-                        Joined {profile?.createdAt ? new Date(profile.createdAt).toLocaleDateString() : 'Recently'}
+                        Joined {joinedLabel}
                       </span>
                       <span className="flex items-center gap-1">
                         <Mail className="h-3.5 w-3.5" />

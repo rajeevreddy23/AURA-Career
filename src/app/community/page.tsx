@@ -17,7 +17,7 @@ const JOINED_KEY = 'aura_community_joined';
 
 interface Reply { id: number; author: string; content: string; at: string }
 interface Discussion {
-  id: number; title: string; content: string; author: string; mine?: boolean;
+  id: number; title: string; content: string; author: string; mine?: boolean; authorUid?: string;
   at: string; category: string; likes: number; vote?: 1 | -1 | 0; replies: Reply[];
 }
 
@@ -104,7 +104,7 @@ function CommunityInner() {
   const create = () => {
     if (!newTitle.trim()) { toast.error('Add a title.'); return; }
     if (!newContent.trim()) { toast.error('Add some details.'); return; }
-    const d: Discussion = { id: Date.now(), title: newTitle.trim(), content: newContent.trim(), category: newCategory, author: me, mine: true, at: new Date().toISOString(), likes: 0, replies: [] };
+    const d: Discussion = { id: Date.now(), title: newTitle.trim(), content: newContent.trim(), category: newCategory, author: me, mine: true, authorUid: user?.uid || 'guest', at: new Date().toISOString(), likes: 0, replies: [] };
     setDiscussions(prev => [d, ...prev]);
     setActiveCategory('All'); setExpandedId(d.id);
     setShowCreateModal(false); setNewTitle(''); setNewContent('');
@@ -213,7 +213,7 @@ function CommunityInner() {
               {expandedId === d.id && (
                 <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="border-t border-border bg-accent/30 p-6 space-y-4">
                   {d.content && <p className="whitespace-pre-wrap">{d.content}</p>}
-                  {d.mine && <button onClick={() => remove(d.id)} className="text-xs text-rose-500 inline-flex items-center gap-1"><Trash2 size={12} /> Delete my post</button>}
+                  {d.mine && (d.authorUid ?? 'guest') === (user?.uid || 'guest') && <button onClick={() => remove(d.id)} className="text-xs text-rose-500 inline-flex items-center gap-1"><Trash2 size={12} /> Delete my post</button>}
                   {d.replies.length === 0 && <p className="text-sm text-muted-foreground">No replies yet. Be the first to answer.</p>}
                   {d.replies.map(r => (
                     <div key={r.id} className="bg-card p-4 rounded-xl border border-border">

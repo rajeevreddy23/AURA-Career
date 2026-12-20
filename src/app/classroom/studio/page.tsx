@@ -42,7 +42,7 @@ export default function ClassroomStudioPreview() {
       <section className="rounded-2xl border border-white/10 bg-white/5 p-4 sm:p-6 flex flex-wrap items-start gap-4">
         <div className="flex-1 min-w-[200px]"><p className="text-xs text-teal-300">LESSON {currentOverallSlideNumber} / {totalSlides}</p><h2 className="text-lg font-semibold mt-2">{currentSlide.title}</h2><p className="text-sm leading-7 text-slate-300 mt-3">{currentSlide.speech}</p>{error && <p className="text-sm text-amber-300 mt-2" role="alert">{error}</p>}</div>
         <button onClick={speaking ? () => { stopAllVoicePlayback(); setSpeaking(false); } : explain} className="rounded-xl bg-indigo-600 px-4 py-3 text-sm">{speaking ? 'Stop explanation' : 'Listen to saved lesson'}</button>
-        <Link onClick={stopAllVoicePlayback} href={`/coding-lab?courseId=${encodeURIComponent(course)}`} className="rounded-xl border border-slate-600 px-4 py-3 text-sm">Open coding lab</Link>
+        <Link onClick={stopAllVoicePlayback} href={currentSlide?.code && !currentSlide.code.startsWith('# Loading') ? `/coding-lab?snippet=${encodeURIComponent(currentSlide.code)}` : '/coding-lab'} className="rounded-xl border border-slate-600 px-4 py-3 text-sm">Open coding lab</Link>
       </section>
     </div>
   </main>;

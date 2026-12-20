@@ -37,11 +37,8 @@ export default function CodingLabPage() {
 
   useEffect(() => {
     if (snippetParam) {
-      try {
-        setActiveCode(decodeURIComponent(snippetParam));
-      } catch {
-        setActiveCode(snippetParam);
-      }
+      // searchParams.get() has already decoded it; decoding twice broke code containing "%"
+      setActiveCode(snippetParam);
     }
   }, [snippetParam]);
 

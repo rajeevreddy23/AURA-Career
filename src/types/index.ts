@@ -8,7 +8,7 @@ export interface UserProfile {
   createdAt: Date;
   lastLogin: Date;
   emailVerified: boolean;
-  phoneNumber?: string;
+  phoneNumber?: string | null;
   settings: UserSettings;
   learningPreferences: LearningPreferences;
   statistics: UserStatistics;

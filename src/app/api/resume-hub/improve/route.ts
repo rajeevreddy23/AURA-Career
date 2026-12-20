@@ -50,12 +50,22 @@ Section: ${section}
 Background: ${background || content}`;
   }
 
+  // The AI providers first: the backend on Render's free plan can take ~50 s to wake up and
+  // returns canned text when its own models fail, which used to overwrite the user's section.
+  const text = await generateLLMText(
+    'You are an expert resume writer and ATS optimisation specialist. Return only the requested resume text.',
+    prompt,
+    { temperature: 0.6, maxTokens: 1200, deadlineAt: Date.now() + 30000 }
+  ).catch(() => null);
+  if (text) return text.replace(/^```\w*\n?|```$/g, '').trim();
+
   if (BACKEND_URL) {
     try {
       const res = await fetch(`${BACKEND_URL}/api/v1/agents/resume/improve`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ section, content, mode, background }),
+        signal: AbortSignal.timeout(15000),
       });
       if (res.ok) {
         const data = await res.json();
@@ -66,13 +76,6 @@ Background: ${background || content}`;
     }
   }
 
-  const text = await generateLLMText(
-    'You are an expert resume writer and ATS optimisation specialist. Return only the requested resume text.',
-    prompt,
-    { temperature: 0.6, maxTokens: 1200, deadlineAt: Date.now() + 30000 }
-  ).catch(() => null);
-  if (text) return text.replace(/^```\w*\n?|```$/g, '').trim();
-
   throw new Error('AI_UNAVAILABLE');
 }
 
@@ -81,9 +84,9 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const { section, content, mode, background } = body;
 
-    if (!section || !content) {
+    if (!section || !(content || background)) {
       return NextResponse.json(
-        { success: false, error: 'Section and content are required.' },
+        { success: false, error: 'Write something in this section first, or describe your background.' },
         { status: 400 }
       );
     }

@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 
+export const maxDuration = 60;
+
 const BACKEND_URL = process.env.NEXT_PUBLIC_BACKEND_URL || process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
 
 const STOP_WORDS = new Set([
@@ -130,6 +132,7 @@ export async function POST(request: NextRequest) {
           resume_text: resume_text.slice(0, 15000),
           job_description: job_description.slice(0, 15000),
         }),
+        signal: AbortSignal.timeout(8000), // the free Render backend may be asleep
       });
       if (res.ok) {
         const data = await res.json();

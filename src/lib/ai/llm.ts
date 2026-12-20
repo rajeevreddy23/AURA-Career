@@ -1,12 +1,12 @@
 /**
  * Centralized Multi-Provider LLM Engine for AuraCareer
- * Order everywhere: 1. OpenRouter  2. Google Gemini  3. Groq
+ * Order everywhere: 1. OpenRouter  2. Google Gemini  3. Groq  4. APINEX (last: its models were failing in Dec 2026)
  * Each provider tries its models in the order listed below. /api/health
  * probes these exact lists, so keep them here as the single source of truth.
  */
 
+// google/gemini-2.0-flash-lite-001 was retired on OpenRouter (404), so it is no longer listed
 export const OPENROUTER_MODELS = [
-  'google/gemini-2.0-flash-lite-001',
   'meta-llama/llama-3.3-70b-instruct',
   'qwen/qwen-2.5-coder-32b-instruct',
 ];
@@ -30,6 +30,28 @@ export interface LLMOptions {
   maxTokens?: number;
   jsonMode?: boolean;
   deadlineAt?: number;
+  /** generateStructuredJSON only: a reply missing any of these keys counts as a failure and the next provider is tried */
+  requiredKeys?: string[];
+}
+
+/**
+ * Models that answered "not found", "no credit" or "bad key" are skipped for a while in this
+ * server instance, and overloaded ones (429/503) for a minute, so a dead model doesn't add
+ * seconds to every request. Exported so the streaming path shares the same memory.
+ */
+const deadUntil = new Map<string, number>();
+export function isModelResting(provider: string, model: string): boolean {
+  const t = deadUntil.get(`${provider}:${model}`);
+  return !!t && t > Date.now();
+}
+export function noteModelStatus(provider: string, model: string, status: number) {
+  const ms = [401, 402, 403, 404].includes(status) ? 10 * 60_000 : [429, 503].includes(status) ? 60_000 : 0;
+  if (ms) deadUntil.set(`${provider}:${model}`, Date.now() + ms);
+}
+
+/** Gemini 2.5 Flash spends output tokens on hidden "thinking" unless told not to, which can cut answers short. */
+export function geminiThinkingConfig(model: string): Record<string, unknown> | undefined {
+  return /2\.5-flash/.test(model) ? { thinkingConfig: { thinkingBudget: 0 } } : undefined;
 }
 
 function providerTimeout(options: LLMOptions, maximum: number) {
@@ -97,6 +119,7 @@ async function callGemini(
 
   for (const model of candidateModels) {
     if (options.deadlineAt && Date.now() >= options.deadlineAt) return null;
+    if (isModelResting('gemini', model)) continue;
     try {
       const res = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
@@ -109,6 +132,7 @@ async function callGemini(
               temperature: options.temperature ?? 0.4,
               maxOutputTokens: options.maxTokens ?? 4096,
               responseMimeType: options.jsonMode ? 'application/json' : undefined,
+              ...geminiThinkingConfig(model),
             },
           }),
           signal: AbortSignal.timeout(providerTimeout(options, 10000)),
@@ -123,6 +147,7 @@ async function callGemini(
         }
       } else {
         const errData = await res.json().catch(() => null);
+        noteModelStatus('gemini', model, res.status);
         console.warn(`Gemini model ${model} returned ${res.status}:`, errData?.error?.message || res.statusText);
       }
     } catch (err: any) {
@@ -156,6 +181,7 @@ async function callGroq(
 
   for (const { id: model, maxTok } of candidateModels) {
     if (options.deadlineAt && Date.now() >= options.deadlineAt) return null;
+    if (isModelResting('groq', model)) continue;
     try {
       const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
         method: 'POST',
@@ -181,6 +207,7 @@ async function callGroq(
         }
       } else {
         const errData = await res.json().catch(() => null);
+        noteModelStatus('groq', model, res.status);
         console.warn(`Groq model ${model} returned ${res.status}:`, errData?.error?.message || res.statusText);
       }
     } catch (err: any) {
@@ -206,18 +233,19 @@ async function callOpenRouter(
 
   const messages = [
     ...(systemPrompt ? [{ role: 'system' as const, content: systemPrompt.slice(0, 18000) }] : []),
-    { role: 'user' as const, content: userPrompt.slice(0, 4000) },
+    { role: 'user' as const, content: userPrompt.slice(0, 14000) },
   ];
 
   for (const model of candidateModels) {
     if (options.deadlineAt && Date.now() >= options.deadlineAt) return null;
+    if (isModelResting('openrouter', model)) continue;
     try {
       const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${apiKey}`,
-          'HTTP-Referer': 'https://auracareer.com',
+          'HTTP-Referer': 'https://aura-career.vercel.app',
           'X-Title': 'AuraCareer',
         },
         body: JSON.stringify({
@@ -238,6 +266,7 @@ async function callOpenRouter(
         }
       } else {
         const errData = await res.json().catch(() => null);
+        noteModelStatus('openrouter', model, res.status);
         console.warn(`OpenRouter model ${model} returned ${res.status}:`, errData?.error?.message || res.statusText);
       }
     } catch (err: any) {
@@ -253,10 +282,11 @@ async function callApinex(systemPrompt: string, userPrompt: string, options: LLM
   if (!apiKey) return null;
   const messages = [
     ...(systemPrompt ? [{ role: 'system' as const, content: systemPrompt.slice(0, 18000) }] : []),
-    { role: 'user' as const, content: userPrompt.slice(0, 4000) },
+    { role: 'user' as const, content: userPrompt.slice(0, 14000) },
   ];
   for (const model of APINEX_MODELS) {
     if (options.deadlineAt && Date.now() >= options.deadlineAt) return null;
+    if (isModelResting('apinex', model)) continue;
     try {
       const res = await fetch(`${APINEX_BASE}/chat/completions`, {
         method: 'POST',
@@ -267,7 +297,7 @@ async function callApinex(systemPrompt: string, userPrompt: string, options: LLM
       if (res.ok) {
         const text = (await res.json())?.choices?.[0]?.message?.content;
         if (text && text.trim()) return text.trim();
-      } else console.warn(`APINEX ${model} returned ${res.status}`);
+      } else { noteModelStatus('apinex', model, res.status); console.warn(`APINEX ${model} returned ${res.status}`); }
     } catch (err: any) { console.warn(`APINEX error on ${model}:`, err?.message || err); }
   }
   return null;
@@ -275,7 +305,7 @@ async function callApinex(systemPrompt: string, userPrompt: string, options: LLM
 
 /**
  * Generates text using the best available LLM provider
- * Priority: 1. OpenRouter -> 2. Gemini -> 3. Groq
+ * Priority: 1. OpenRouter -> 2. Gemini -> 3. Groq -> 4. APINEX
  */
 export async function generateLLMText(
   systemPrompt: string,
@@ -286,14 +316,14 @@ export async function generateLLMText(
   const openRouterRes = await callOpenRouter(systemPrompt, userPrompt, options);
   if (openRouterRes) return openRouterRes;
 
-  const apinexRes = await callApinex(systemPrompt, userPrompt, options);
-  if (apinexRes) return apinexRes;
-
   const geminiRes = await callGemini(systemPrompt, userPrompt, options);
   if (geminiRes) return geminiRes;
 
   const groqRes = await callGroq(systemPrompt, userPrompt, options);
   if (groqRes) return groqRes;
+
+  const apinexRes = await callApinex(systemPrompt, userPrompt, options);
+  if (apinexRes) return apinexRes;
 
   return null;
 }
@@ -301,7 +331,7 @@ export async function generateLLMText(
 /**
  * Attempts to safely parse or recover JSON from raw LLM text
  */
-function tryParseOrRecoverJSON<T>(rawText: string): T | null {
+function tryParseOrRecoverJSON<T>(rawText: string, allowAnswerRecovery = true): T | null {
   if (!rawText) return null;
 
   // Attempt 1: Standard cleaned parse
@@ -332,6 +362,7 @@ function tryParseOrRecoverJSON<T>(rawText: string): T | null {
   }
 
   // Attempt 3: Regex extraction for key fields if the output is an answer payload
+  if (!allowAnswerRecovery) return null;
   try {
     const answerMatch = rawText.match(/"answer"\s*:\s*"([\s\S]*?)(?:",\s*"[a-zA-Z]|\s*"$|\s*})/);
     const codeMatch = rawText.match(/```(?:\w+)?\n([\s\S]*?)```/);
@@ -368,14 +399,19 @@ export async function generateStructuredJSON<T>(
     ['OpenRouter', callOpenRouter],
     ['Gemini', callGemini],
     ['Groq', callGroq],
+    ['APINEX', callApinex],
   ];
+  const required = options.requiredKeys || [];
+  const usable = (v: unknown) => !!v && typeof v === 'object' &&
+    required.every(k => (v as Record<string, unknown>)[k] !== undefined && (v as Record<string, unknown>)[k] !== null);
   for (const [name, call] of providers) {
     try {
       const text = await call(systemPrompt, userPrompt, jsonOptions);
       if (text) {
-        const parsed = tryParseOrRecoverJSON<T>(text);
-        if (parsed) return parsed;
-        console.warn(`[LLM] ${name} returned text that was not valid JSON`);
+        // when the caller names the keys it needs, never accept the loose "answer" recovery
+        const parsed = tryParseOrRecoverJSON<T>(text, required.length === 0);
+        if (parsed && usable(parsed)) return parsed;
+        console.warn(`[LLM] ${name} returned text that was not the expected JSON`);
       }
     } catch (err) {
       console.warn(`[LLM] ${name} structured generation failed:`, err);

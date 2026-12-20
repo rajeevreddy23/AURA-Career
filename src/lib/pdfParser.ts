@@ -4,11 +4,15 @@ export async function extractTextFromPdf(file: File): Promise<string> {
   }
 
   try {
-    const pdfjsLib = await import('pdfjs-dist');
+    // The legacy build carries polyfills; the modern build uses Map.getOrInsertComputed,
+    // which many phones and older browsers don't have yet, so PDF upload failed there.
+    const pdfjsLib: any = await import('pdfjs-dist/legacy/build/pdf.mjs');
 
-    // Set worker source for pdfjs-dist
+    // Serve the matching worker from this site instead of a CDN, so the versions always match
+    // and a blocked CDN (campus network, ad blocker) can't break uploads.
+    // "npm run build" copies it into /public (see the prebuild script in package.json).
     if (!pdfjsLib.GlobalWorkerOptions.workerSrc) {
-      pdfjsLib.GlobalWorkerOptions.workerSrc = `//cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjsLib.version}/pdf.worker.min.mjs`;
+      pdfjsLib.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.mjs';
     }
 
     const arrayBuffer = await file.arrayBuffer();

@@ -38,7 +38,7 @@ type TabId = typeof tabs[number]['id'];
 const Dot = ({ ok }: { ok: boolean }) => <span className={cn('inline-block h-2 w-2 rounded-full', ok ? 'bg-green-500' : 'bg-red-500')} />;
 
 export default function AdminPage() {
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const [activeTab, setActiveTab] = useState<TabId>('overview');
   const [health, setHealth] = useState<Health | null>(null);
   const [loading, setLoading] = useState(false);
@@ -53,7 +53,10 @@ export default function AdminPage() {
       const qs = new URLSearchParams();
       if (opts.fresh) qs.set('fresh', '1');
       if (opts.deep) qs.set('deep', '1');
-      const res = await fetch(`/api/health${qs.toString() ? `?${qs}` : ''}`, { cache: 'no-store' });
+      const headers: Record<string, string> = {};
+      if (opts.deep && user) headers.Authorization = `Bearer ${await user.getIdToken()}`;
+      const res = await fetch(`/api/health${qs.toString() ? `?${qs}` : ''}`, { cache: 'no-store', headers });
+      if (res.status === 401) throw new Error('Log in to run the full AI check.');
       if (!res.ok) throw new Error(`Health check returned ${res.status}`);
       setHealth(await res.json());
     } catch (e) {
@@ -61,9 +64,9 @@ export default function AdminPage() {
     } finally {
       opts.deep ? setDeepLoading(false) : setLoading(false);
     }
-  }, []);
+  }, [user]);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { if (user) load(); }, [load, user]);
   useEffect(() => {
     const led = getActivityLedger(user?.uid);
     setLocal({
@@ -94,6 +97,20 @@ export default function AdminPage() {
     : health.ok && health.providers.every(p => !p.configured || p.ok) ? <Badge variant="success" dot>All AI providers answering</Badge>
     : health.ok ? <Badge variant="warning" dot>AI working (some providers down)</Badge>
     : <Badge variant="danger" dot>AI not answering</Badge>;
+
+  if (!user) {
+    return (
+      <main className="min-h-screen">
+        <Navbar />
+        <div className="pt-32 pb-20 max-w-md mx-auto px-4 text-center">
+          <h1 className="text-2xl font-bold mb-2">Admin Panel</h1>
+          <p className="text-muted-foreground mb-6">{authLoading ? 'Checking your sign-in…' : 'Log in to see the live status of this deployment.'}</p>
+          {!authLoading && <Link href="/auth/login"><Button variant="primary">Log In</Button></Link>}
+        </div>
+        <Footer />
+      </main>
+    );
+  }
 
   return (
     <main className="min-h-screen">

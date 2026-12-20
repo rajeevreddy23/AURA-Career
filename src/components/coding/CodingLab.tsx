@@ -9,6 +9,7 @@ import { cn } from '@/lib/utils';
 import ReactMarkdown from 'react-markdown';
 import toast from 'react-hot-toast';
 import { copyText, downloadText } from '@/lib/utils/clipboard';
+import { runPythonCode, runJavaScript } from '@/lib/classroom/codeRunner';
 import {
   Play, RotateCcw, Download, Copy, Check, ChevronDown,
   Loader2, AlertCircle, Terminal, Brain
@@ -29,25 +30,30 @@ const SUPPORTED_LANGUAGES = [
   { id: 'sql', label: 'SQL', defaultCode: 'SELECT "Hello, AuraCareer!" AS greeting;' },
 ];
 
-let pyodideInstance: any = null;
+let tsCompiler: Promise<any> | null = null;
+/** Loads the official TypeScript compiler from a CDN once, then turns TS into plain JavaScript. */
+async function transpileTypeScript(code: string): Promise<string> {
+  if (!tsCompiler) {
+    tsCompiler = new Promise((resolve, reject) => {
+      const w = window as any;
+      if (w.ts?.transpile) { resolve(w.ts); return; }
+      const el = document.createElement('script');
+      el.src = 'https://cdn.jsdelivr.net/npm/typescript@5.5.4/lib/typescript.js';
+      el.async = true;
+      el.onload = () => (w.ts?.transpile ? resolve(w.ts) : reject(new Error('no compiler')));
+      el.onerror = () => reject(new Error('Could not load the TypeScript compiler'));
+      document.head.appendChild(el);
+    }).catch(e => { tsCompiler = null; throw e; });
+  }
+  try {
+    const ts = await tsCompiler;
+    return ts.transpile(code, { target: 7 /* ES2020 */, module: 0 /* none */ });
+  } catch {
+    // offline fallback: strip the simplest annotations only
+    return code.replace(/(\b(?:let|const|var)\s+\w+)\s*:\s*[\w<>\[\]|]+(\s*=)/g, '$1$2').replace(/\s+as\s+\w+/g, '');
+  }
+}
 
-const loadPyodideScript = () => {
-  return new Promise<void>((resolve, reject) => {
-    if (typeof window === 'undefined') {
-      resolve();
-      return;
-    }
-    if ((window as any).loadPyodide) {
-      resolve();
-      return;
-    }
-    const script = document.createElement('script');
-    script.src = 'https://cdn.jsdelivr.net/pyodide/v0.26.2/full/pyodide.js';
-    script.onload = () => resolve();
-    script.onerror = () => reject(new Error('Failed to load Pyodide WebAssembly script'));
-    document.head.appendChild(script);
-  });
-};
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Real sandbox execution for Java / Go / Rust / C++ via Compiler Explorer API
@@ -250,10 +256,9 @@ export const CodingLab: React.FC<CodingLabProps> = ({
   const [outputTab, setOutputTab] = useState<'console' | 'preview'>('console');
 
   const handleCodeChange = useCallback((value: string | undefined) => {
-    if (value) {
-      setCode(value);
-      onCodeChange?.(value);
-    }
+    // an empty editor is a real value too; ignoring it kept running the old code
+    setCode(value ?? '');
+    onCodeChange?.(value ?? '');
   }, [onCodeChange]);
 
   const runCode = useCallback(async () => {
@@ -263,73 +268,30 @@ export const CodingLab: React.FC<CodingLabProps> = ({
     try {
       let simulatedOutput = '';
       if (selectedLang === 'python') {
+        // Runs in a Web Worker: real Python errors are shown, and an endless loop is stopped after 10s
+        setOutput('Starting Python in your browser (first run downloads it)...\n');
         try {
-          setOutput('Initializing Python interpreter in browser (WASM)...\n');
-          await loadPyodideScript();
-          if (!pyodideInstance) {
-            pyodideInstance = await (window as any).loadPyodide({
-              indexURL: 'https://cdn.jsdelivr.net/pyodide/v0.26.2/full/',
-            });
-          }
-          // Redirect sys.stdout and sys.stderr to capture print output
-          pyodideInstance.runPython(`
-            import sys
-            import io
-            sys.stdout = io.StringIO()
-            sys.stderr = io.StringIO()
-          `);
-          
-          await pyodideInstance.runPythonAsync(code);
-          
-          const stdout = pyodideInstance.runPython('sys.stdout.getvalue()');
-          const stderr = pyodideInstance.runPython('sys.stderr.getvalue()');
-          simulatedOutput = stderr ? `${stdout}\nError:\n${stderr}` : stdout;
-          setOutputTab('console');
+          const r = await runPythonCode(code);
+          simulatedOutput = r.error ? `${r.output ? `${r.output}\n` : ''}${r.timedOut ? '' : 'Error:\n'}${r.error}` : r.output;
         } catch (e) {
-          // WebAssembly fail safe - run basic python print scripts locally
+          // only when the Python runtime itself could not be downloaded
           try {
-            simulatedOutput = fallbackPythonEval(code);
+            simulatedOutput = `(Python could not load, so this is a simplified preview of print() output)\n${fallbackPythonEval(code)}`;
           } catch (err) {
-            simulatedOutput = `Python Execution Error: ${e}\nFallback Error: ${err}`;
+            simulatedOutput = `Python could not load: ${e}`;
           }
-          setOutputTab('console');
         }
+        setOutputTab('console');
       } else if (selectedLang === 'javascript' || selectedLang === 'typescript') {
-        try {
-          const logs: string[] = [];
-          const originalLog = console.log;
-          const originalWarn = console.warn;
-          const originalError = console.error;
-          
-          console.log = (...args: unknown[]) => logs.push(args.map(a => typeof a === 'object' ? JSON.stringify(a) : String(a)).join(' '));
-          console.warn = (...args: unknown[]) => logs.push(`[Warning] ` + args.map(String).join(' '));
-          console.error = (...args: unknown[]) => logs.push(`[Error] ` + args.map(String).join(' '));
-          
-          let codeToRun = code;
-          if (selectedLang === 'typescript') {
-            // Strip simple typescript type markings for browser run
-            codeToRun = code
-              .replace(/:\s*string/g, '')
-              .replace(/:\s*number/g, '')
-              .replace(/:\s*boolean/g, '')
-              .replace(/:\s*any/g, '')
-              .replace(/as\s+string/g, '')
-              .replace(/as\s+number/g, '');
-          }
-          
-          const func = new Function(codeToRun);
-          func();
-          
-          console.log = originalLog;
-          console.warn = originalWarn;
-          console.error = originalError;
-          
-          simulatedOutput = logs.join('\n');
-          setOutputTab('console');
-        } catch (e) {
-          simulatedOutput = `JavaScript Execution Error: ${e}`;
-          setOutputTab('console');
+        let codeToRun = code;
+        if (selectedLang === 'typescript') {
+          setOutput('Compiling TypeScript...\n');
+          codeToRun = await transpileTypeScript(code);
         }
+        // A sandboxed worker: console output is captured there, and endless loops are stopped after 5s
+        const out = await runJavaScript(codeToRun);
+        simulatedOutput = out;
+        setOutputTab('console');
       } else if (selectedLang === 'html' || selectedLang === 'css') {
         // Render preview inside iframe sandbox
         const srcDoc = `

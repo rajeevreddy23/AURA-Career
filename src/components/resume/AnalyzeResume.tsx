@@ -48,6 +48,8 @@ export interface AnalysisData {
 }
 
 const STORAGE_KEY = 'aura_resume_analysis_cache';
+/** The resume's own text, kept so the cover letter writer can use the real resume */
+export const RESUME_TEXT_KEY = 'aura_resume_text';
 
 const PRESET_ROLES = [
   'Full Stack Developer',
@@ -69,6 +71,7 @@ export const AnalyzeResume: React.FC<AnalyzeResumeProps> = ({ onNavigateToJobs }
   // State
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [extractedText, setExtractedText] = useState<string>('');
+  const [pasteMode, setPasteMode] = useState<boolean>(false);
   const [targetRole, setTargetRole] = useState<string>('');
   const [targetJobDescription, setTargetJobDescription] = useState<string>('');
   const [isDragOver, setIsDragOver] = useState<boolean>(false);
@@ -99,6 +102,7 @@ export const AnalyzeResume: React.FC<AnalyzeResumeProps> = ({ onNavigateToJobs }
     setAnalysis(data);
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+      localStorage.setItem(RESUME_TEXT_KEY, extractedText.slice(0, 12000));
     } catch (e) {
       console.error('Failed to save analysis to cache:', e);
     }
@@ -106,6 +110,7 @@ export const AnalyzeResume: React.FC<AnalyzeResumeProps> = ({ onNavigateToJobs }
 
   const clearCache = () => {
     localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(RESUME_TEXT_KEY);
     setAnalysis(null);
     setSelectedFile(null);
     setExtractedText('');
@@ -120,19 +125,24 @@ export const AnalyzeResume: React.FC<AnalyzeResumeProps> = ({ onNavigateToJobs }
       return;
     }
     setErrorMsg(null);
+    // clear the previous file's text first, so a failed read can't analyze the old resume
+    setExtractedText('');
     setSelectedFile(file);
+    setPasteMode(false);
 
     try {
       setLoadingStep('Extracting text from PDF...');
       const text = await extractTextFromPdf(file);
       if (!text || text.trim().length < 50) {
-        setErrorMsg('Could not extract readable text from PDF. It may be scanned or image-only. Please try another PDF or paste text directly.');
+        setSelectedFile(null);
+        setErrorMsg('Could not read text from this PDF. It may be a scanned image. Try another PDF, or choose "Paste resume text" below.');
       } else {
         setExtractedText(text);
       }
     } catch (err: any) {
       console.error('Parsing error:', err);
-      setErrorMsg(err.message || 'Failed to parse PDF file. Please ensure it is a valid text-based PDF.');
+      setSelectedFile(null);
+      setErrorMsg('Could not read this PDF. Try another PDF, or choose "Paste resume text" below.');
     }
   };
 
@@ -146,7 +156,7 @@ export const AnalyzeResume: React.FC<AnalyzeResumeProps> = ({ onNavigateToJobs }
   // Start AI Analysis Flow
   const runAnalysis = async () => {
     if (!extractedText.trim()) {
-      setErrorMsg('Please upload a valid readable PDF resume first.');
+      setErrorMsg('Upload a readable PDF resume, or paste your resume text, first.');
       return;
     }
 
@@ -343,6 +353,24 @@ export const AnalyzeResume: React.FC<AnalyzeResumeProps> = ({ onNavigateToJobs }
                     </div>
                   )}
                 </div>
+                <div className="mt-3">
+                  <button
+                    type="button"
+                    onClick={() => { setPasteMode(p => !p); if (!pasteMode) { setSelectedFile(null); setExtractedText(''); } }}
+                    className="text-xs font-medium text-purple-600 dark:text-purple-400 underline"
+                  >
+                    {pasteMode ? 'Upload a PDF instead' : 'No PDF? Paste resume text'}
+                  </button>
+                  {pasteMode && (
+                    <textarea
+                      value={extractedText}
+                      onChange={(e) => setExtractedText(e.target.value)}
+                      placeholder="Paste the full text of your resume here..."
+                      rows={8}
+                      className="mt-2 w-full bg-muted/50 border border-border rounded-xl px-4 py-2.5 text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-purple-500 text-sm shadow-inner"
+                    />
+                  )}
+                </div>
               </div>
 
               {/* Optional Job Context */}
@@ -400,7 +428,7 @@ export const AnalyzeResume: React.FC<AnalyzeResumeProps> = ({ onNavigateToJobs }
               <div className="pt-4 flex justify-end">
                 <Button
                   onClick={runAnalysis}
-                  disabled={isAnalyzing || !selectedFile}
+                  disabled={isAnalyzing || extractedText.trim().length < 50}
                   size="lg"
                   className="w-full sm:w-auto px-8 py-6 rounded-xl font-bold text-sm sm:text-base bg-gradient-to-r from-purple-600 via-indigo-600 to-cyan-600 hover:opacity-95 shadow-xl shadow-purple-600/25 transition-all"
                 >

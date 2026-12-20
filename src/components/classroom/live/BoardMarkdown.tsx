@@ -165,7 +165,7 @@ export function CodeBlock({ block, active, accent, onRun }: { block: Extract<Blo
         <div className="border-t border-white/5 bg-black/30 px-4 py-2.5">
           <div className="mb-1 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500">
             <Terminal className="h-3 w-3" />
-            {run.status === 'idle' ? 'Expected output' : run.status === 'running' ? 'Running…' : `Output${run.ms ? ` · ${run.ms}ms` : ''}${run.simulated ? ' · simulated' : ''}`}
+            {run.status === 'idle' ? 'Expected output' : run.status === 'running' ? 'Running…' : `Output${run.ms ? ` · ${Math.round(run.ms)}ms` : ''}${run.simulated ? ' · simulated' : ''}`}
           </div>
           <pre className={`whitespace-pre-wrap font-mono text-[12.5px] leading-6 ${run.status === 'done' && run.ok === false ? 'text-rose-300' : 'text-emerald-300'}`}>
             {run.status === 'idle' ? block.expected : run.status === 'running' ? '' : run.output || '(no output)'}

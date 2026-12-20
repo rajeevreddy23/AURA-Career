@@ -61,7 +61,17 @@ const defaultSettings: UserSettings = {
   autoCaptions: true,
 };
 
+/** Profile writes never fail a sign-in: the account is already signed in at this point. */
 const createUserProfile = async (user: User, additionalData?: Partial<UserProfile>) => {
+  try {
+    await writeUserProfile(user, additionalData);
+  } catch (err) {
+    console.warn('[auth] could not save the user profile:', err);
+  }
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event('aura-profile-updated'));
+};
+
+const writeUserProfile = async (user: User, additionalData?: Partial<UserProfile>) => {
   const userRef = doc(db, 'users', user.uid);
   const userSnap = await getDoc(userRef);
 
@@ -75,7 +85,7 @@ const createUserProfile = async (user: User, additionalData?: Partial<UserProfil
       createdAt: new Date(),
       lastLogin: new Date(),
       emailVerified: user.emailVerified,
-      phoneNumber: user.phoneNumber || undefined,
+      phoneNumber: user.phoneNumber || null,
       settings: defaultSettings,
       learningPreferences: {
         preferredLearningStyle: 'visual',
@@ -271,6 +281,12 @@ export function authErrorMessage(error: unknown, fallback = 'Something went wron
 export const deleteCurrentAccount = async () => {
   const user = auth.currentUser;
   if (!user) throw Object.assign(new Error('Not signed in'), { code: 'auth/no-current-user' });
+  // Firebase only deletes an account signed in within the last few minutes. Check first, so the
+  // profile isn't removed when the account delete is then refused.
+  const last = Date.parse(user.metadata?.lastSignInTime || '');
+  if (Number.isFinite(last) && Date.now() - last > 4 * 60 * 1000) {
+    throw Object.assign(new Error('Sign in again first'), { code: 'auth/requires-recent-login' });
+  }
   try { await deleteDoc(doc(db, 'users', user.uid)); } catch { /* profile may not exist or rules may block; the account delete below is what matters */ }
   await user.delete();
 };

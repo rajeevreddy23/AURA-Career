@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { OPENROUTER_MODELS, GROQ_MODELS, APINEX_BASE, APINEX_MODELS, geminiModels, generateLLMText } from '@/lib/ai/llm';
 import { streamLLMText } from '@/lib/ai/llmStream';
+import { verifyRequestUser } from '@/lib/firebase/verifyToken';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -60,6 +61,10 @@ async function check(name: string, key: string | undefined, models: string[], ru
 
 export async function GET(req: NextRequest) {
   const deep = req.nextUrl.searchParams.get('deep') === '1';
+  // the deep check asks real AI questions, so only signed-in users may run it
+  if (deep && !(await verifyRequestUser(req))) {
+    return NextResponse.json({ error: 'Log in to run the full AI check.' }, { status: 401, headers: { 'Cache-Control': 'no-store' } });
+  }
   const mode = deep ? 'deep' : 'basic';
   const hit = cache[mode];
   const fresh = req.nextUrl.searchParams.get('fresh') === '1';

@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { generateStructuredJSON } from '@/lib/ai/llm';
 
+export const maxDuration = 60;
+
 export interface DoubtResolution {
   title: string;
   breakdown: string[];

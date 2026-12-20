@@ -3,6 +3,8 @@ import { generateStructuredJSON } from '@/lib/ai/llm';
 import type { LessonModule } from '@/hooks/useClassroomState';
 import { getCourseSyllabus } from '@/lib/constants/syllabi';
 
+export const maxDuration = 60;
+
 interface CourseCurriculumResponse {
   courseTitle: string;
   topic: string;
@@ -74,7 +76,8 @@ Curriculum Requirements:
     const curriculum = await generateStructuredJSON<CourseCurriculumResponse>(
       systemPrompt,
       userPrompt,
-      () => generateFallbackCourse(topic, level, persona)
+      () => generateFallbackCourse(topic, level, persona),
+      { requiredKeys: ['modules'] }
     );
 
     // Sanitize modules to ensure all required fields exist

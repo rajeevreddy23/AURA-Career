@@ -26,6 +26,11 @@ export default function CoursesPage() {
     const matchesCategory = !selectedCategory || course.category === selectedCategory;
     const matchesLevel = !selectedLevel || course.level === selectedLevel;
     return matchesSearch && matchesCategory && matchesLevel;
+  }).sort((a: any, b: any) => {
+    if (sortBy === 'rating') return (Number(b.rating) || 0) - (Number(a.rating) || 0);
+    if (sortBy === 'popular') return (Number(b.enrolledStudents ?? b.students) || 0) - (Number(a.enrolledStudents ?? a.students) || 0);
+    if (sortBy === 'newest') return MOCK_COURSES.indexOf(b) - MOCK_COURSES.indexOf(a);
+    return 0;
   });
 
   return (

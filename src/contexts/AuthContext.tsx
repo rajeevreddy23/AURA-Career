@@ -66,7 +66,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
     );
 
-    return () => unsubscribe();
+    // A new account's profile document is written just after sign-in fires, so fetch again once it is saved.
+    const onProfileSaved = () => { if (auth.currentUser) fetchProfile(auth.currentUser.uid); };
+    window.addEventListener('aura-profile-updated', onProfileSaved);
+
+    return () => { unsubscribe(); window.removeEventListener('aura-profile-updated', onProfileSaved); };
   }, [fetchProfile, hydrateUserStore, resetUserStore]);
 
   const logout = useCallback(async () => {

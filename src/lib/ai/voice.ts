@@ -28,6 +28,16 @@ export function stopAllVoicePlayback() {
   frame = { active: false, mouth: 0, rounded: 0, word: '' };
   if (typeof window !== 'undefined') window.speechSynthesis?.cancel();
 }
+/** AbortSignal.any is missing on Safari before 17.4 and Firefox before 124 */
+function withTimeout(signal: AbortSignal, ms: number): AbortSignal {
+  const anyFn = (AbortSignal as any).any;
+  if (typeof anyFn === 'function' && typeof (AbortSignal as any).timeout === 'function') return anyFn([signal, (AbortSignal as any).timeout(ms)]);
+  const c = new AbortController();
+  const t = setTimeout(() => c.abort(), ms);
+  signal.addEventListener('abort', () => { clearTimeout(t); c.abort(); });
+  return c.signal;
+}
+
 export function playAuraVoice(options: PlayVoiceOptions): StopPlaybackHandle {
   stopAllVoicePlayback();
   const text = sanitizeSpeechText(options.text);
@@ -104,11 +114,14 @@ export function playAuraVoice(options: PlayVoiceOptions): StopPlaybackHandle {
     utterance.onerror = e => { if (!cancelled) options.onError?.(e); finish(); };
     synth.speak(utterance);
   };
+  // the media error and the failed play() can both fire: speak with the browser voice only once
+  let fellBack = false;
+  const speakOnce = async () => { if (fellBack) return; fellBack = true; await browserSpeech(); };
   (async () => {
     try {
       const res = await fetch('/api/teacher-voice', {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, teacherId: teacher.id, speed, lang: options.lang }),
-        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(6000)]),
+        signal: withTimeout(controller.signal, 6000),
       });
       if (!res.ok) throw new Error('Neural voice unavailable');
       const data = await res.json(); if (!data.audio) throw new Error('No audio returned');
@@ -122,9 +135,9 @@ export function playAuraVoice(options: PlayVoiceOptions): StopPlaybackHandle {
         source.connect(analyser); analyser.connect(audioContext.destination); await audioContext.resume();
       } catch { /* Word timing remains available without Web Audio. */ }
       audio.onplay = () => begin(analyser); audio.onended = finish;
-      audio.onerror = () => { audio?.pause(); void browserSpeech(); };
+      audio.onerror = () => { audio?.pause(); void speakOnce(); };
       await audio.play();
-    } catch { if (!cancelled) { audio?.pause(); audioContext?.close().catch(() => {}); await browserSpeech(); } }
+    } catch { if (!cancelled) { audio?.pause(); audioContext?.close().catch(() => {}); await speakOnce(); } }
   })();
   return { stop };
 }

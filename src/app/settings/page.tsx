@@ -113,10 +113,11 @@ export default function SettingsPage() {
 
   const clearLocalData = () => {
     try {
-      // Keep the sign-in session (Firebase keeps it in IndexedDB) and the theme
-      const keepTheme = localStorage.getItem('aura-theme');
+      // Keep the sign-in session ("Remember me" keeps it under firebase:* keys) and the theme
+      const keep = Object.keys(localStorage).filter(k => k.startsWith('firebase:') || k === 'aura-theme');
+      const saved = keep.map(k => [k, localStorage.getItem(k) || ''] as const);
       localStorage.clear();
-      if (keepTheme) localStorage.setItem('aura-theme', keepTheme);
+      saved.forEach(([k, v]) => localStorage.setItem(k, v));
       toast.success('Local data cleared');
       setTimeout(() => window.location.reload(), 600);
     } catch {
@@ -129,6 +130,7 @@ export default function SettingsPage() {
       const data: Record<string, unknown> = {};
       for (let i = 0; i < localStorage.length; i++) {
         const k = localStorage.key(i) || '';
+        if (k.startsWith('firebase:')) continue; // sign-in tokens don't belong in a file people may share
         const v = localStorage.getItem(k) || '';
         try { data[k] = JSON.parse(v); } catch { data[k] = v; }
       }

@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState, useCallback, useRef } from 'react';
+import React, { useState, useCallback, useRef, useEffect } from 'react';
+import toast from 'react-hot-toast';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
@@ -115,8 +116,28 @@ function generateId() {
   return Math.random().toString(36).substring(2, 15);
 }
 
+const DRAFT_KEY = 'aura_resume_builder_draft';
+
+/** Reads an API reply; a 504 page from Vercel is HTML, so res.json() alone would throw. */
+async function readJson(res: Response): Promise<any> {
+  try { return await res.json(); } catch { return { success: false, error: res.status === 504 ? 'The AI took too long to answer. Please try again.' : `Request failed (${res.status}).` }; }
+}
+
 export const CreateResume: React.FC = () => {
   const [resumeData, setResumeData] = useState<ResumeData>(defaultResumeData);
+  // keep the draft in this browser, so switching tabs or reloading doesn't lose what was typed
+  const draftLoaded = useRef(false);
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(DRAFT_KEY);
+      if (saved) setResumeData({ ...defaultResumeData, ...JSON.parse(saved) });
+    } catch { /* ignore a broken draft */ }
+    draftLoaded.current = true;
+  }, []);
+  useEffect(() => {
+    if (!draftLoaded.current || resumeData === defaultResumeData) return; // nothing typed yet
+    try { localStorage.setItem(DRAFT_KEY, JSON.stringify(resumeData)); } catch { /* storage full or blocked */ }
+  }, [resumeData]);
   const [activeSection, setActiveSection] = useState<string | null>('personal');
   const [isImproving, setIsImproving] = useState<string | null>(null);
   const [isGenerating, setIsGenerating] = useState(false);
@@ -228,14 +249,19 @@ export const CreateResume: React.FC = () => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ section, content, mode: 'improve' }),
       });
-      const data = await res.json();
-      if (data.success && data.data.improved) {
+      const data = await readJson(res);
+      if (data.success && data.data?.improved) {
         if (section === 'summary') {
           updateField('summary', data.data.improved);
+        } else if (section === 'skills') {
+          updateField('skills', String(data.data.improved).replace(/\n+/g, ', ').replace(/^[-•*]\s*/gm, ''));
         }
+        toast.success('Section improved');
+      } else {
+        toast.error(data.error || 'The AI could not improve this section. Please try again.');
       }
     } catch {
-      // silent
+      toast.error('Could not reach the AI service. Check your connection and try again.');
     } finally {
       setIsImproving(null);
     }
@@ -244,8 +270,16 @@ export const CreateResume: React.FC = () => {
   const handleGenerateFromScratch = useCallback(async () => {
     setIsGenerating(true);
     try {
-      const sections = ['summary', 'experience', 'education', 'projects', 'skills'];
-      const background = resumeData.summary || 'A professional looking to create a resume';
+      // only these two sections are plain text that can be filled in directly
+      const sections = ['summary', 'skills'];
+      const background = [
+        resumeData.summary,
+        ...resumeData.experience.map(e => `${e.position} at ${e.company}: ${e.description}`),
+        ...resumeData.education.map(e => `${e.degree} in ${e.field} from ${e.institution}`),
+        ...resumeData.projects.map(p => `${p.name}: ${p.description} (${p.technologies})`),
+      ].filter(s => s && s.replace(/[\s:()in at from]/g, '')).join('\n') || 'A student looking to create a first resume';
+      let filled = 0;
+      let failed = '';
 
       for (const section of sections) {
         const existingContent = resumeData[section as keyof ResumeData];
@@ -262,17 +296,21 @@ export const CreateResume: React.FC = () => {
             background,
           }),
         });
-        const data = await res.json();
-        if (data.success && data.data.improved) {
+        const data = await readJson(res);
+        if (data.success && data.data?.improved) {
+          filled++;
           if (section === 'skills') {
-            updateField('skills', data.data.improved);
+            updateField('skills', String(data.data.improved).replace(/\n+/g, ', ').replace(/^[-•*]\s*/gm, ''));
           } else if (section === 'summary') {
             updateField('summary', data.data.improved);
           }
-        }
+        } else if (!failed) failed = data.error || 'The AI could not write this section.';
       }
+      if (filled) toast.success(`Filled in ${filled} empty section${filled > 1 ? 's' : ''}`);
+      else if (failed) toast.error(failed);
+      else toast('Summary and skills already have text, so nothing was changed.');
     } catch {
-      // silent
+      toast.error('Could not reach the AI service. Check your connection and try again.');
     } finally {
       setIsGenerating(false);
     }
@@ -291,7 +329,7 @@ export const CreateResume: React.FC = () => {
         ...resumeData.certifications.map(c => `${c.name} - ${c.issuer}`),
       ].filter(Boolean).join('\n');
 
-      if (!text.trim()) return;
+      if (!text.trim()) { toast.error('Add some details to your resume first.'); return; }
 
       const res = await fetch('/api/resume-hub/analyze', {
         method: 'POST',
@@ -299,8 +337,8 @@ export const CreateResume: React.FC = () => {
         body: JSON.stringify({ text }),
       });
 
-      const data = await res.json();
-      if (data.success && data.data.analysis) {
+      const data = await readJson(res);
+      if (data.success && data.data?.analysis) {
         const analysis = data.data.analysis;
         const skillCount = analysis.skills?.length || 0;
         const strengthCount = analysis.strengths?.length || 0;
@@ -318,11 +356,14 @@ export const CreateResume: React.FC = () => {
           summary: analysis.summary || '',
           strengths: analysis.strengths || [],
           improvements: analysis.improvements || [],
-          score: Math.max(0, Math.min(100, score)),
+          // the AI's own ATS score when it gave one; the counting formula only as a backup
+          score: Number.isFinite(Number(analysis.atsScore)) ? Math.max(0, Math.min(100, Math.round(Number(analysis.atsScore)))) : Math.max(0, Math.min(100, score)),
         });
+      } else {
+        toast.error(data.error || 'The ATS analysis did not come back. Please try again.');
       }
     } catch {
-      // silent
+      toast.error('Could not reach the AI service. Check your connection and try again.');
     } finally {
       setIsAnalyzing(false);
     }
@@ -345,12 +386,16 @@ export const CreateResume: React.FC = () => {
         }),
       });
 
-      const data = await res.json();
+      const data = await readJson(res);
       if (data.success) {
-        setJobs(data.data.jobs);
+        const found = data.data?.jobs || [];
+        setJobs(found);
+        if (found.length === 0) toast('No matching jobs right now. Try adding more skills or another job title.');
+      } else {
+        toast.error(data.error || 'Job search failed. Please try again.');
       }
     } catch {
-      // silent
+      toast.error('Could not reach the job search. Check your connection and try again.');
     } finally {
       setIsFetchingJobs(false);
     }
@@ -362,7 +407,7 @@ export const CreateResume: React.FC = () => {
 
     const styles = template === 'modern' ? modernStyles : classicStyles;
     const content = generatePreviewHTML(resumeData, template);
-    const html = `<!DOCTYPE html><html><head><style>${styles}</style></head><body>${content}<script>window.onload=function(){window.print();window.close()}</script></body></html>`;
+    const html = `<!DOCTYPE html><html><head><style>${styles}</style></head><body>${content}<script>window.onafterprint=function(){window.close()};window.onload=function(){window.print()}</script></body></html>`;
     printWindow.document.write(html);
     printWindow.document.close();
   }, [resumeData, template]);
@@ -548,11 +593,14 @@ export const CreateResume: React.FC = () => {
                               headers: { 'Content-Type': 'application/json' },
                               body: JSON.stringify({ section: `Work Experience: ${exp.position} at ${exp.company}`, content: exp.description, mode: 'improve' }),
                             });
-                            const data = await res.json();
-                            if (data.success && data.data.improved) {
+                            const data = await readJson(res);
+                            if (data.success && data.data?.improved) {
                               updateExperience(exp.id, 'description', data.data.improved);
+                              toast.success('Description improved');
+                            } else {
+                              toast.error(data.error || 'The AI could not improve this description. Please try again.');
                             }
-                          } catch {}
+                          } catch { toast.error('Could not reach the AI service. Check your connection and try again.'); }
                           setIsImproving(null);
                         }}
                         isLoading={isImproving === `exp-${exp.id}`}
@@ -1086,7 +1134,16 @@ function classicTemplate(data: ResumeData) {
   );
 }
 
-function generatePreviewHTML(data: ResumeData, template: TemplateType): string {
+/** Escapes every text field, so "<", "&" or AI-written markup can't break the printed page. */
+function escapeResume<T>(v: T): T {
+  if (typeof v === 'string') return v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;') as unknown as T;
+  if (Array.isArray(v)) return v.map(escapeResume) as unknown as T;
+  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, escapeResume(x)])) as T;
+  return v;
+}
+
+function generatePreviewHTML(raw: ResumeData, template: TemplateType): string {
+  const data = escapeResume(raw);
   const content = template === 'modern' ? modernTemplateHTML(data) : classicTemplateHTML(data);
   return content;
 }

@@ -6,7 +6,7 @@ import {
   browserSessionPersistence,
   setPersistence,
 } from 'firebase/auth';
-import { getFirestore, connectFirestoreEmulator } from 'firebase/firestore';
+import { getFirestore, initializeFirestore, connectFirestoreEmulator } from 'firebase/firestore';
 import { getStorage, connectStorageEmulator } from 'firebase/storage';
 
 const firebaseConfig = {
@@ -22,7 +22,13 @@ const firebaseConfig = {
 const app = !getApps().length ? initializeApp(firebaseConfig) : getApp();
 
 export const auth = getAuth(app);
-export const db = getFirestore(app);
+// ignoreUndefinedProperties: Firestore otherwise rejects a whole write when any field is undefined
+// (e.g. a user with no phone number), which stopped new profiles from being saved.
+function makeDb() {
+  try { return initializeFirestore(app, { ignoreUndefinedProperties: true }); }
+  catch { return getFirestore(app); } // already initialised (hot reload)
+}
+export const db = makeDb();
 export const storage = getStorage(app);
 
 export const setAuthPersistence = async (rememberMe: boolean) => {

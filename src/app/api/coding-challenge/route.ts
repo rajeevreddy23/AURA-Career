@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { generateStructuredJSON } from '@/lib/ai/llm';
 import type { CodingChallenge } from '@/hooks/useClassroomState';
 
+export const maxDuration = 60;
+
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
@@ -38,7 +40,8 @@ Return valid JSON only without markdown code fences.`;
     const challenge = await generateStructuredJSON<CodingChallenge>(
       systemPrompt,
       userPrompt,
-      () => generateFallbackChallenge(topic)
+      () => generateFallbackChallenge(topic),
+      { requiredKeys: ['starterCode', 'testCases'] }
     );
 
     return NextResponse.json({

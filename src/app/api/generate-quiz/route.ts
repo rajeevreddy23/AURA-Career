@@ -66,13 +66,27 @@ Respond ONLY as valid JSON in this exact structure:
     const quizData = await generateStructuredJSON<QuizResponse>(
       systemPrompt,
       userPrompt,
-      () => { throw new Error("AI_UNAVAILABLE"); }
+      () => { throw new Error("AI_UNAVAILABLE"); },
+      { requiredKeys: ['questions'] }
     );
 
     if (!(quizData?.questions && quizData.questions.length >= Math.min(count, 10))) {
       return NextResponse.json({ success: false, error: 'The AI service did not return a valid quiz. Please try again.' }, { status: 503 });
     }
-    const validQuestions = quizData.questions.slice(0, count);
+    // models sometimes send the right answer as "2" or as a 1-based number, which marked every answer wrong
+    const validQuestions = quizData.questions
+      .map((q: any) => {
+        const opts = Array.isArray(q?.options) ? q.options : [];
+        let idx = Number(q?.correctIndex);
+        if (!Number.isInteger(idx) && typeof q?.correctIndex === 'string') idx = 'ABCD'.indexOf(q.correctIndex.trim().toUpperCase()[0]);
+        if (Number.isInteger(idx) && idx === opts.length) idx = opts.length - 1; // 1-based answer on the last option
+        return { ...q, options: opts, correctIndex: idx };
+      })
+      .filter((q: any) => q.question && q.options.length >= 2 && Number.isInteger(q.correctIndex) && q.correctIndex >= 0 && q.correctIndex < q.options.length)
+      .slice(0, count);
+    if (validQuestions.length === 0) {
+      return NextResponse.json({ success: false, error: 'The AI service did not return a valid quiz. Please try again.' }, { status: 503 });
+    }
 
     return NextResponse.json({
       success: true,

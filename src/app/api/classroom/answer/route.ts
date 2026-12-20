@@ -38,9 +38,12 @@ export async function POST(req: NextRequest) {
   ].filter(Boolean).join('\n');
 
   const encoder = new TextEncoder();
+  // aborted on timeout, when the student presses Stop, or when the tab closes, so the model stops generating
+  const ac = new AbortController();
+  req.signal?.addEventListener('abort', () => ac.abort());
   const stream = new ReadableStream<Uint8Array>({
+    cancel() { ac.abort(); },
     async start(controller) {
-      const ac = new AbortController();
       const kill = setTimeout(() => ac.abort(), 55000);
       let any = false;
       try {
@@ -51,8 +54,10 @@ export async function POST(req: NextRequest) {
         }
       } catch { /* fall through to fallback */ }
       clearTimeout(kill);
-      if (!any) controller.enqueue(encoder.encode(buildFallbackAnswer(teacher.id, question, body.lessonContext)));
-      controller.close();
+      try {
+        if (!any && !req.signal?.aborted) controller.enqueue(encoder.encode(buildFallbackAnswer(teacher.id, question, body.lessonContext)));
+        controller.close();
+      } catch { /* the reader already went away */ }
     },
   });
   return new Response(stream, { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'X-Teacher': teacher.id } });

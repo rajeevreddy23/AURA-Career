@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getTeacher, type TeacherProfile } from '@/lib/ai/teachers';
 
+export const maxDuration = 60;
+
 // Google TTS language codes for the app languages (English keeps each teacher's own voice)
 const TTS_LANG: Record<string, string> = { es: 'es-ES', fr: 'fr-FR', de: 'de-DE', hi: 'hi-IN', te: 'te-IN', ta: 'ta-IN', kn: 'kn-IN', zh: 'cmn-CN', ja: 'ja-JP', ar: 'ar-XA', pt: 'pt-BR', ru: 'ru-RU', it: 'it-IT', ko: 'ko-KR' };
 function voiceFor(teacher: TeacherProfile, lang?: string) {

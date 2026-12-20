@@ -54,9 +54,12 @@ function fmtMinutes(min: number) {
 const GOALS = [15, 30, 45, 60];
 
 export default function DashboardPage() {
-  const { user, profile } = useAuth();
+  const { user, profile, loading: authLoading } = useAuth();
   const router = useRouter();
   const uid = user?.uid || 'guest';
+  // formatted after mount: the server and the browser format dates differently, which broke hydration
+  const [todayLabel, setTodayLabel] = useState('');
+  useEffect(() => { setTodayLabel(new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })); }, []);
 
   const [stats, setStats] = useState<UserDynamicStats>({ enrolledCount: 0, inProgressCount: 0, completedCount: 0, studyHours: 0, xpPoints: 0, level: 1, dailyStreak: 0 });
   const [enrollments, setEnrollments] = useState<UserEnrollment[]>([]);
@@ -68,6 +71,7 @@ export default function DashboardPage() {
   const [ready, setReady] = useState(false);
 
   const refresh = useCallback(() => {
+    if (authLoading) return; // wait for sign-in, so guest numbers don't flash before the real ones
     setStats(getUserStats(uid));
     setEnrollments(Object.values(getUserEnrollments(uid)).sort((a, b) => new Date(b.lastActive || b.enrolledAt).getTime() - new Date(a.lastActive || a.enrolledAt).getTime()));
     setCerts(getUserCertificates(uid));
@@ -78,7 +82,7 @@ export default function DashboardPage() {
     const t = localStorage.getItem('aura_teacher');
     if (t && TEACHERS.some(x => x.id === t)) setTeacherId(t);
     setReady(true);
-  }, [uid]);
+  }, [uid, authLoading]);
 
   useEffect(() => {
     refresh();
@@ -152,10 +156,10 @@ export default function DashboardPage() {
           {/* Welcome */}
           <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} className="mb-8 flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex items-center gap-4">
-              <Avatar src={profile?.photoURL} fallback={name} size="xl" />
+              <Avatar src={profile?.photoURL || user?.photoURL || undefined} fallback={name} size="xl" />
               <div>
-                <p className="premium-eyebrow mb-1">{new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
-                <h1 className="text-3xl font-semibold tracking-tight lg:text-4xl"><span className="text-silk">Welcome back, </span><span className="text-gold">{name}</span></h1>
+                <p className="premium-eyebrow mb-1">{todayLabel || '\u00a0'}</p>
+                <h1 className="text-3xl font-semibold tracking-tight lg:text-4xl"><span className="text-silk">{user ? 'Welcome back, ' : 'Welcome, '}</span><span className="text-gold">{name}</span></h1>
                 <p className="mt-1 text-sm text-muted-foreground">
                   {todayMinutes >= goal ? `Daily goal reached — ${fmtMinutes(todayMinutes)} studied today 🎉` : `${fmtMinutes(Math.max(0, goal - todayMinutes))} left to hit today's ${goal}-minute goal.`}
                 </p>

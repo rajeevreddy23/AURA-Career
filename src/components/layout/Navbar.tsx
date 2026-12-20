@@ -45,6 +45,16 @@ export const Navbar: React.FC = () => {
     import('@/lib/search').then(({ search }) => { if (live) setQuickResults(search(q, { limit: 6, uid: user?.uid })); });
     return () => { live = false; };
   }, [searchQuery, user?.uid]);
+  // the profile document can be missing or still loading, so fall back to the signed-in account itself
+  const shownName = profile?.displayName || user?.displayName || user?.email?.split('@')[0] || 'Learner';
+  const shownEmail = profile?.email || user?.email || '';
+  const shownPhoto = profile?.photoURL || user?.photoURL || undefined;
+  const signOut = async () => {
+    setIsProfileOpen(false);
+    setIsMobileMenuOpen(false);
+    await logout();
+    router.push('/');
+  };
   const submitSearch = () => {
     const q = searchQuery.trim();
     setIsSearchOpen(false);
@@ -143,6 +153,15 @@ export const Navbar: React.FC = () => {
                 </kbd>
               </button>
 
+              {/* Search on phones */}
+              <button
+                onClick={() => setIsSearchOpen(true)}
+                className="sm:hidden h-9 w-9 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
+                aria-label="Search"
+              >
+                <Search className="h-4 w-4" />
+              </button>
+
               {/* Theme Toggle */}
               <button
                 onClick={() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')}
@@ -175,8 +194,8 @@ export const Navbar: React.FC = () => {
                       className="flex items-center gap-2 h-9 px-2 rounded-lg hover:bg-accent transition-colors"
                     >
                       <Avatar
-                        src={profile?.photoURL}
-                        fallback={profile?.displayName}
+                        src={shownPhoto}
+                        fallback={shownName}
                         size="sm"
                       />
                       <ChevronDown className="h-3 w-3 text-muted-foreground" />
@@ -190,8 +209,8 @@ export const Navbar: React.FC = () => {
                         />
                         <div className="absolute right-0 top-full mt-2 w-64 z-50 rounded-xl border border-border bg-card shadow-xl animate-scale-in">
                           <div className="p-3 border-b border-border">
-                            <p className="font-medium text-sm">{profile?.displayName}</p>
-                            <p className="text-xs text-muted-foreground">{profile?.email}</p>
+                            <p className="font-medium text-sm truncate">{shownName}</p>
+                            <p className="text-xs text-muted-foreground truncate">{shownEmail}</p>
                           </div>
                           <div className="p-1">
                             {[
@@ -212,7 +231,7 @@ export const Navbar: React.FC = () => {
                           </div>
                           <div className="p-1 border-t border-border">
                             <button
-                              onClick={logout}
+                              onClick={signOut}
                               className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-red-500 hover:bg-red-500/10 w-full transition-colors"
                             >
                               <LogOut className="h-4 w-4" />
@@ -276,7 +295,7 @@ export const Navbar: React.FC = () => {
             <div className="p-4 border-t border-border">
               {user ? (
                 <button
-                  onClick={logout}
+                  onClick={signOut}
                   className="flex items-center gap-3 px-4 py-3 rounded-xl text-sm text-red-500 hover:bg-red-500/10 w-full"
                 >
                   <LogOut className="h-4 w-4" />

@@ -23,7 +23,8 @@ import TeacherStage from '@/components/classroom/live/TeacherStage';
 import QuizModal, { type QuizQ } from '@/components/classroom/live/QuizModal';
 import type { Avatar3DGesture, Avatar3DState } from '@/components/classroom/avatarTypes';
 
-interface Thread { id: string; q: string; teacherId: TeacherId; md: string; streaming: boolean; revealed: number[]; at: string; failed?: boolean }
+interface LessonPos { m: number; s: number }
+interface Thread { id: string; q: string; teacherId: TeacherId; md: string; streaming: boolean; revealed: number[]; at: string; failed?: boolean; lesson?: LessonPos }
 
 const uid = () => `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 const now = () => new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -73,7 +74,9 @@ function ThreadView({ thread, active, activeIdx, onReveal, setRef, accent }: {
             {tch.name}
             <span className="rounded-full px-2 py-0.5 text-[11px] font-medium text-foreground/70" style={{ background: `color-mix(in srgb, ${accent} 16%, transparent)` }}>{TEACHING_FORMATS[thread.teacherId]?.format}</span>
           </div>
-          {blocks.length === 0 ? (
+          {blocks.length === 0 && !thread.streaming ? (
+            <p className="text-[15px] text-muted-foreground">Stopped before the answer started. Ask again when you are ready.</p>
+          ) : blocks.length === 0 ? (
             <div className="flex items-center gap-2 text-[15px] text-muted-foreground">
               <span className="flex gap-1"><i className="h-2 w-2 animate-bounce rounded-full bg-foreground/50 [animation-delay:-0.3s]" /><i className="h-2 w-2 animate-bounce rounded-full bg-foreground/50 [animation-delay:-0.15s]" /><i className="h-2 w-2 animate-bounce rounded-full bg-foreground/50" /></span>
               <span className="animate-pulse">Thinking…</span>
@@ -100,7 +103,7 @@ export default function LiveClassroomPage() {
   const uidForLog = studentId === 'pending' ? 'guest' : studentId;
   const courseParam = params.get('courseId') || params.get('course') || '1';
   const topicParam = params.get('topic') || '';
-  const { session } = useClassroomState(courseParam, studentId);
+  const { session, goToSlideInModule, nextSlideOrModule } = useClassroomState(courseParam, studentId);
   const courseTitle = topicParam || session.courseTitle || 'your course';
 
   // ── Teacher
@@ -139,6 +142,7 @@ export default function LiveClassroomPage() {
   const streaming = !!active?.streaming;
 
   const abortRef = useRef<AbortController | null>(null);
+  const markLessonDoneRef = useRef<(p: LessonPos) => void>(() => {});
   const scrollRef = useRef<HTMLDivElement>(null);
   const blockEls = useRef<Record<number, HTMLDivElement | null>>({});
   const lastUserScroll = useRef(0);
@@ -224,7 +228,7 @@ export default function LiveClassroomPage() {
   }, [active?.md, active?.streaming, activeIdx]);
 
   // ── Ask (streams the answer onto the board)
-  const ask = useCallback(async (question: string, opts: { teacher?: TeacherId; ctx?: string } = {}) => {
+  const ask = useCallback(async (question: string, opts: { teacher?: TeacherId; ctx?: string; lesson?: LessonPos } = {}) => {
     const q = question.trim();
     if (!q) return;
     abortRef.current?.abort();
@@ -235,7 +239,7 @@ export default function LiveClassroomPage() {
     narr.current = { ...narr.current, threadId: id, spoken: new Set(), busy: false, current: -1 };
     lastUserScroll.current = 0;
     const history = threads.slice(-3).flatMap(t => [{ role: 'student' as const, text: t.q }, { role: 'teacher' as const, text: t.md }]);
-    setThreads(ts => [...ts.map(t => ({ ...t, streaming: false })), { id, q, teacherId: tid, md: '', streaming: true, revealed: [], at: now() }]);
+    setThreads(ts => [...ts.map(t => ({ ...t, streaming: false })), { id, q, teacherId: tid, md: '', streaming: true, revealed: [], at: now(), lesson: opts.lesson }]);
     setInput(''); setActiveIdx(-1); setCaption('');
     setTState('thinking'); setGesture('think'); setAction('Thinking about your question');
     logUserActivity({ type: 'study', title: `Asked ${getTeacher(tid).name}: ${q.slice(0, 60)}`, detail: courseTitle, xp: 5 }, uidForLog);
@@ -257,6 +261,7 @@ export default function LiveClassroomPage() {
       }
       acc += dec.decode();
       setThreads(ts => ts.map(t => (t.id === id ? { ...t, md: acc, streaming: false } : t)));
+      if (opts.lesson && acc.trim()) markLessonDoneRef.current(opts.lesson);
     } catch (e: any) {
       if (e?.name === 'AbortError') { setThreads(ts => ts.map(t => (t.id === id ? { ...t, streaming: false } : t))); return; }
       setThreads(ts => ts.map(t => (t.id === id ? { ...t, md: t.md || '## Something went wrong\n\nI could not reach the AI service. Please try again in a moment.', streaming: false, failed: true } : t)));
@@ -295,11 +300,30 @@ export default function LiveClassroomPage() {
 
   // ── Lessons (course outline) → ask the teacher to teach one
   const lessons = useMemo(() => session.modules.map(m => ({ id: m.moduleId, title: m.moduleTitle, slides: m.slides })), [session.modules]);
-  const teachLesson = (s: { title: string; explanation: string; keyPoints: string[]; code: string }) => {
+  type LessonSlide = { slideId?: string; title: string; explanation: string; keyPoints: string[]; code: string };
+  const positionOf = (s: LessonSlide): LessonPos | undefined => {
+    for (let m = 0; m < lessons.length; m++) {
+      const i = lessons[m].slides.findIndex(x => (s.slideId ? x.slideId === s.slideId : x.title === s.title));
+      if (i >= 0) return { m, s: i };
+    }
+    return undefined;
+  };
+  const slideAt = (p?: LessonPos) => (p ? lessons[p.m]?.slides[p.s] : undefined);
+  const nextPos = (p: LessonPos): LessonPos | undefined =>
+    p.s + 1 < (lessons[p.m]?.slides.length || 0) ? { m: p.m, s: p.s + 1 } : p.m + 1 < lessons.length && lessons[p.m + 1].slides.length ? { m: p.m + 1, s: 0 } : undefined;
+  // A taught lesson moves the course forward (never backward), so progress and certificates can be earned
+  const markLessonDone = (p: LessonPos) => {
+    const cm = session.currentModuleIndex, cs = session.currentSlideIndex;
+    const ahead = p.m > cm || (p.m === cm && p.s >= cs);
+    if (ahead) goToSlideInModule(p.m, p.s);
+    if (!nextPos(p)) { nextSlideOrModule(); toast.success(`You finished every lesson in ${courseTitle}!`); }
+  };
+  markLessonDoneRef.current = markLessonDone;
+  const teachLesson = (s: LessonSlide) => {
     setShowLessons(false);
     const ctx = `${s.title}\n${s.explanation}\nKey points: ${(s.keyPoints || []).join('; ')}\n${s.code && !s.code.startsWith('# Loading') ? `Example code:\n${s.code}` : ''}`;
     lessonCtxRef.current = ctx;
-    void ask(`Teach me: ${s.title}`, { ctx });
+    void ask(`Teach me: ${s.title}`, { ctx, lesson: positionOf(s) });
   };
   const suggestions = useMemo(() => {
     const first = lessons[0]?.slides?.slice(0, 2).map(s => `Teach me: ${s.title}`) || [];
@@ -331,7 +355,7 @@ export default function LiveClassroomPage() {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([md], { type: 'text/markdown' }));
     a.download = `${courseTitle.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-notes.md`; a.click();
-    URL.revokeObjectURL(a.href);
+    const href = a.href; window.setTimeout(() => URL.revokeObjectURL(href), 1500); // Safari cancels the download if revoked at once
   };
   const copyAnswer = async (t: Thread) => { try { await navigator.clipboard.writeText(t.md); setCopied(t.id); setTimeout(() => setCopied(null), 1400); } catch { /* ignore */ } };
 
@@ -367,8 +391,8 @@ export default function LiveClassroomPage() {
           <select value={speed} onChange={e => setSpeed(Number(e.target.value))} aria-label="Speaking speed" className="hidden h-9 rounded-xl border border-border bg-card px-2 text-xs text-foreground sm:block">
             {Array.from(new Set([0.8, 1, 1.15, 1.3, 1.5, speed])).sort((a, b) => a - b).map(s => <option key={s} value={s}>{s}x</option>)}
           </select>
-          <button onClick={() => setShowLessons(true)} className="hidden h-9 items-center gap-1.5 rounded-xl border border-border px-3 text-xs font-medium text-muted-foreground transition hover:bg-accent hover:text-foreground sm:flex"><ListTree className="h-4 w-4" />Lessons</button>
-          <button onClick={() => setShowQuiz(true)} className="hidden h-9 items-center gap-1.5 rounded-xl border border-border px-3 text-xs font-medium text-muted-foreground transition hover:bg-accent hover:text-foreground sm:flex"><Brain className="h-4 w-4" />Quiz</button>
+          <button onClick={() => setShowLessons(true)} aria-label="Lessons" className="flex h-9 items-center gap-1.5 rounded-xl border border-border px-2.5 text-xs font-medium text-muted-foreground transition hover:bg-accent hover:text-foreground sm:px-3"><ListTree className="h-4 w-4" /><span className="hidden sm:inline">Lessons</span></button>
+          <button onClick={() => setShowQuiz(true)} aria-label="Quiz" className="flex h-9 items-center gap-1.5 rounded-xl border border-border px-2.5 text-xs font-medium text-muted-foreground transition hover:bg-accent hover:text-foreground sm:px-3"><Brain className="h-4 w-4" /><span className="hidden sm:inline">Quiz</span></button>
           <button onClick={downloadNotes} className="hidden h-9 w-9 place-items-center rounded-xl border border-border text-muted-foreground transition hover:bg-accent hover:text-foreground sm:grid" aria-label="Download notes" title="Download notes"><Download className="h-4 w-4" /></button>
           <button onClick={() => setTheme(dark ? 'light' : 'dark')} className="grid h-9 w-9 place-items-center rounded-xl border border-border text-muted-foreground transition hover:bg-accent hover:text-foreground" aria-label="Toggle night mode" title="Day / night mode">{dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}</button>
         </div>
@@ -433,6 +457,9 @@ export default function LiveClassroomPage() {
                           )}
                         </div>
                         {ti === threads.length - 1 && <>
+                          {t.lesson && slideAt(nextPos(t.lesson)) && (
+                            <button onClick={() => teachLesson(slideAt(nextPos(t.lesson!))!)} className="rounded-lg border border-primary/50 bg-primary/10 px-2 py-1 font-medium text-primary transition hover:bg-primary/20">Next lesson: {slideAt(nextPos(t.lesson))!.title}</button>
+                          )}
                           <button onClick={() => void ask('Give me another example')} className="rounded-lg border border-border px-2 py-1 text-muted-foreground transition hover:bg-accent hover:text-foreground">Another example</button>
                           <button onClick={() => setShowQuiz(true)} className="rounded-lg border border-border px-2 py-1 text-muted-foreground transition hover:bg-accent hover:text-foreground">Quiz me</button>
                         </>}
@@ -490,6 +517,15 @@ export default function LiveClassroomPage() {
           <aside onClick={e => e.stopPropagation()} className="h-full w-full max-w-sm overflow-y-auto border-l border-border bg-background p-5 shadow-2xl">
             <div className="mb-4 flex items-center justify-between"><h2 className="text-lg font-bold">Course lessons</h2><button onClick={() => setShowLessons(false)} className="grid h-8 w-8 place-items-center rounded-lg hover:bg-accent" aria-label="Close"><X className="h-4 w-4" /></button></div>
             <p className="mb-4 text-xs text-muted-foreground">Pick a lesson and {teacher.name} will teach it on the board, in the {fmt.format.toLowerCase()} style.</p>
+            <div className="mb-5 flex flex-wrap items-center gap-2 md:hidden">
+              <select value={teacherId} onChange={e => switchTeacher(e.target.value as TeacherId)} aria-label="Choose teacher" className="h-9 flex-1 rounded-xl border border-border bg-card px-2 text-sm text-foreground">
+                {TEACHERS.map(t => <option key={t.id} value={t.id}>{t.name} · {TEACHING_FORMATS[t.id].format}</option>)}
+              </select>
+              <select value={speed} onChange={e => setSpeed(Number(e.target.value))} aria-label="Speaking speed" className="h-9 rounded-xl border border-border bg-card px-2 text-sm text-foreground">
+                {Array.from(new Set([0.8, 1, 1.15, 1.3, 1.5, speed])).sort((a, b) => a - b).map(sp => <option key={sp} value={sp}>{sp}x</option>)}
+              </select>
+              <button onClick={downloadNotes} className="flex h-9 items-center gap-1.5 rounded-xl border border-border px-3 text-xs font-medium text-muted-foreground"><Download className="h-4 w-4" />Notes</button>
+            </div>
             <div className="space-y-5">
               {lessons.map(m => (
                 <div key={m.id}>

@@ -33,6 +33,14 @@ function SearchInner() {
   const [query, setQuery] = useState(params.get('q') || '');
   const [activeFilter, setActiveFilter] = useState<SearchKind | 'all'>((params.get('type') as SearchKind) || 'all');
 
+  // a new search from the navbar changes the URL while this page stays open: follow it
+  useEffect(() => {
+    const q = params.get('q') || '';
+    const type = (params.get('type') as SearchKind) || 'all';
+    setQuery(cur => (cur.trim() === q ? cur : q));
+    setActiveFilter(cur => (cur === type ? cur : type));
+  }, [params]);
+
   // keep the URL in sync so results can be shared / revisited with Back
   useEffect(() => {
     const t = setTimeout(() => {

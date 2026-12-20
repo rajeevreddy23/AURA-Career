@@ -100,6 +100,7 @@ declare module 'firebase/app' {
 declare module 'firebase/firestore' {
   import { FirebaseApp } from 'firebase/app';
   export function getFirestore(app?: FirebaseApp): object;
+  export function initializeFirestore(app: FirebaseApp, settings: { ignoreUndefinedProperties?: boolean }): object;
   export function connectFirestoreEmulator(db: object, host: string, port: number): void;
   export function doc(db: object, path: string, ...pathSegments: string[]): object;
   export function collection(db: object, path: string, ...pathSegments: string[]): object;

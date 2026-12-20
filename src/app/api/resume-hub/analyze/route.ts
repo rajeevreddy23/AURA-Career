@@ -53,7 +53,8 @@ Return ONLY valid JSON without markdown fences.`;
     const analysis = await generateStructuredJSON<ResumeAnalysisResult>(
       systemPrompt,
       userPrompt,
-      fallbackAnalysis
+      fallbackAnalysis,
+      { requiredKeys: ['skills'] }
     );
 
     return NextResponse.json({

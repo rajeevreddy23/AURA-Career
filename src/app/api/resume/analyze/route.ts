@@ -52,11 +52,11 @@ export async function POST(req: NextRequest) {
 Analyze the following resume against ATS standards and the provided job context.
 
 Target Role (if specified): ${targetRole || 'Not specified (infer best role fit)'}
-Target Job Description (if specified): ${targetJobDescription || 'Not specified'}
+Target Job Description (if specified): ${String(targetJobDescription || 'Not specified').slice(0, 4000)}
 
 Resume Content:
 """
-${resumeText}
+${resumeText.slice(0, 12000)}
 """
 
 Return ONLY a JSON object with this exact JSON structure (no markdown tags, no wrapper formatting):
@@ -96,7 +96,7 @@ Return ONLY a JSON object with this exact JSON structure (no markdown tags, no w
       prompt,
       'Analyze the resume now and return only the JSON object.',
       () => null as any,
-      { temperature: 0.2, maxTokens: 4096, deadlineAt: Date.now() + 45000 }
+      { temperature: 0.2, maxTokens: 4096, deadlineAt: Date.now() + 45000, requiredKeys: ['ats_score'] }
     ).catch(() => null);
     if (raw && typeof raw === 'object' && raw.ats_score !== undefined) {
       source = 'ai';

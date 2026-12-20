@@ -72,15 +72,20 @@ export const LiveJobSearch: React.FC = () => {
   // Cover Letter Modal State
   const [activeCoverLetterJob, setActiveCoverLetterJob] = useState<LiveJob | null>(null);
 
-  // Load cached resume analysis on mount to auto-tune job search
+  const [resumeText, setResumeText] = useState<string>('');
+
+  // Load the cached resume analysis, then run the first search with the resume's role and skills
   useEffect(() => {
+    let role = roleInput;
+    let skills = skillsInput;
     try {
+      setResumeText(localStorage.getItem('aura_resume_text') || '');
       const cached = localStorage.getItem(RESUME_STORAGE_KEY);
       if (cached) {
         const data = JSON.parse(cached);
         if (data) {
           const matchedSkills = data.matched_keywords || [];
-          const targetRole = data.takeaway || data.job_matches?.[0]?.title;
+          const targetRole = data.job_matches?.[0]?.title;
 
           setResumeSyncInfo({
             atsScore: data.ats_score,
@@ -89,25 +94,29 @@ export const LiveJobSearch: React.FC = () => {
           });
 
           if (matchedSkills.length > 0) {
-            setSkillsInput(matchedSkills.slice(0, 8).join(', '));
+            skills = matchedSkills.slice(0, 8).join(', ');
+            setSkillsInput(skills);
           }
-          if (data.job_matches?.[0]?.title) {
-            setRoleInput(data.job_matches[0].title);
+          if (targetRole) {
+            role = targetRole;
+            setRoleInput(role);
           }
         }
       }
     } catch (e) {
       console.error('Failed to load resume analysis for job search:', e);
     }
+    executeJobSearch(role, skills);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Fetch Live Jobs
-  const executeJobSearch = async () => {
+  const executeJobSearch = async (role: string = roleInput, skillsText: string = skillsInput) => {
     setIsLoading(true);
     setErrorMsg(null);
 
     try {
-      const skillsArray = skillsInput
+      const skillsArray = skillsText
         .split(',')
         .map((s) => s.trim())
         .filter(Boolean);
@@ -116,16 +125,16 @@ export const LiveJobSearch: React.FC = () => {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          roles: [roleInput],
+          roles: [role],
           skills: skillsArray,
           location: selectedLocation,
         }),
       });
 
-      const data = await res.json();
+      const data = await res.json().catch(() => ({ success: false, error: res.status === 504 ? 'The job boards took too long to answer. Please try again.' : `Job search failed (${res.status}).` }));
       if (data.success && data.data) {
         setJobs(data.data.jobs || []);
-        logUserActivity({ type: 'jobs', title: `Searched jobs: ${roleInput}`, detail: `${(data.data.jobs || []).length} live matches`, xp: 5 });
+        logUserActivity({ type: 'jobs', title: `Searched jobs: ${role}`, detail: `${(data.data.jobs || []).length} live matches`, xp: 5 });
         setSearchSummary(data.data.summary || '');
         setSearchLinks(Array.isArray(data.data.searchLinks) ? data.data.searchLinks : []);
         setSourceStatus(Array.isArray(data.data.sources) ? data.data.sources : []);
@@ -139,10 +148,6 @@ export const LiveJobSearch: React.FC = () => {
     }
   };
 
-  // Initial search on mount
-  useEffect(() => {
-    executeJobSearch();
-  }, []);
 
   // Filtered jobs
   const filteredJobs = jobs.filter((job) => job.matchScore >= minMatchFilter);
@@ -180,7 +185,7 @@ export const LiveJobSearch: React.FC = () => {
             <Button
               size="sm"
               variant="outline"
-              onClick={executeJobSearch}
+              onClick={() => executeJobSearch()}
               disabled={isLoading}
               className="text-xs border-cyan-500/40 hover:bg-cyan-500/20 text-cyan-700 dark:text-cyan-300 shrink-0 gap-1.5 rounded-xl transition-all"
             >
@@ -297,7 +302,7 @@ export const LiveJobSearch: React.FC = () => {
               </div>
 
               <button
-                onClick={executeJobSearch}
+                onClick={() => executeJobSearch()}
                 disabled={isLoading}
                 className="w-full sm:w-auto px-6 py-2.5 rounded-xl font-bold text-sm bg-gradient-to-r from-cyan-500 via-blue-600 to-indigo-600 hover:from-cyan-400 hover:to-indigo-500 text-white shadow-lg shadow-cyan-500/25 flex items-center justify-center gap-2 transition-all duration-200 disabled:opacity-50 cursor-pointer"
               >
@@ -523,7 +528,7 @@ export const LiveJobSearch: React.FC = () => {
           company={activeCoverLetterJob.company}
           location={activeCoverLetterJob.location}
           jobDescription={activeCoverLetterJob.description}
-          resumeText={skillsInput}
+          resumeText={resumeText || `Target role: ${roleInput}. Skills: ${skillsInput}`}
         />
       )}
     </div>

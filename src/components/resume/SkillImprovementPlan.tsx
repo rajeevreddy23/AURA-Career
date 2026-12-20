@@ -1,4 +1,5 @@
 'use client';
+import toast from 'react-hot-toast';
 
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -54,7 +55,7 @@ export const SkillImprovementPlan: React.FC = () => {
           skill: sk,
           category: idx % 2 === 0 ? 'Core Technical Skill' : 'Cloud / Tooling',
           priority: idx < 3 ? 'High' : 'Medium',
-          reason: `Frequently demanded requirement for ${data.takeaway || 'target role'}.`,
+          reason: `Often asked for in ${data.job_matches?.[0]?.title || 'your target role'} job posts.`,
           suggestedTopic: sk,
         }));
 
@@ -104,12 +105,15 @@ export const SkillImprovementPlan: React.FC = () => {
         }),
       });
 
-      const data = await res.json();
+      const data = await res.json().catch(() => ({ success: false }));
       if (data.success && data.data?.improved) {
         setImprovedResult(data.data.improved);
+      } else {
+        toast.error(data.error || 'The AI could not improve this text. Please try again.');
       }
     } catch (err) {
       console.error('Improve error:', err);
+      toast.error('Could not reach the AI service. Check your connection and try again.');
     } finally {
       setIsImproving(false);
     }
