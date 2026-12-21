@@ -37,7 +37,9 @@ Tone / Style: ${tone}
 Formatting & Content Requirements:
 1. Include professional header placeholder [Your Name, Email, Phone, Date].
 2. Add a compelling opening hook explaining enthusiasm for ${company || 'the team'} and the ${jobTitle} role.
-3. Highlight 2-3 specific quantifiable achievements and relevant skills from the candidate's resume that directly match the key requirements in the job description.
+3. Highlight 2-3 achievements and relevant skills that the candidate's resume actually states and that match the key requirements in the job description.
+   Use ONLY facts written in the candidate background above. Never invent numbers, percentages, employers, job titles, project names, years of experience or results.
+   Use a number only if that exact number appears in the background. If the background is short, write about the listed skills and leave a clearly marked placeholder such as [Add a specific result from your project here] instead of making one up.
 4. Express alignment with the company's mission and growth goals.
 5. Conclude with a strong, proactive call-to-action requesting an interview.
 6. Keep the length concise, impactful, and around 300-450 words.
@@ -45,9 +47,9 @@ Formatting & Content Requirements:
 Return ONLY the complete cover letter text with clean markdown formatting. No conversational meta-commentary before or after.`;
 
     const coverLetter = await generateLLMText(
-      'You are an expert career coach who writes tailored, specific cover letters.',
+      'You are an expert career coach who writes tailored, specific cover letters. You never invent facts, metrics or experience that the candidate did not give you.',
       prompt,
-      { temperature: 0.7, maxTokens: 2048, deadlineAt: Date.now() + 40000 }
+      { temperature: 0.4, maxTokens: 2048, deadlineAt: Date.now() + 40000 }
     ).catch(() => null);
     if (coverLetter && coverLetter.trim()) {
       return NextResponse.json({ success: true, coverLetter: coverLetter.trim(), source: 'ai' });

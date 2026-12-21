@@ -42,11 +42,16 @@ export interface LLMOptions {
  */
 const deadUntil = new Map<string, number>();
 export function isModelResting(provider: string, model: string): boolean {
+  const now = Date.now();
   const t = deadUntil.get(`${provider}:${model}`);
-  return !!t && t > Date.now();
+  const all = deadUntil.get(`${provider}:*`);
+  return (!!t && t > now) || (!!all && all > now);
 }
 export function noteModelStatus(provider: string, model: string, status: number) {
-  const ms = [401, 402, 403, 404].includes(status) ? 10 * 60_000 : [429, 503].includes(status) ? 60_000 : 0;
+  // 402 means the account has no balance, so every model of that provider fails: skip them all for an hour.
+  if (status === 402) { deadUntil.set(`${provider}:*`, Date.now() + 60 * 60_000); return; }
+  // 404 means the model was removed; it will not come back within minutes.
+  const ms = status === 404 ? 6 * 60 * 60_000 : [401, 403].includes(status) ? 10 * 60_000 : [429, 503].includes(status) ? 60_000 : 0;
   if (ms) deadUntil.set(`${provider}:${model}`, Date.now() + ms);
 }
 

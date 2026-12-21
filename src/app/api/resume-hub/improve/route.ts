@@ -39,12 +39,12 @@ async function improveWithAI(section: string, content: string, mode: 'improve' |
   let prompt = '';
 
   if (mode === 'improve') {
-    prompt = `Improve this ${section} section of a resume. Make it ATS-friendly, professional, and impactful. Use strong action verbs and quantify achievements where possible. Return only the improved text, no extra commentary.
+    prompt = `Improve this ${section} section of a resume. Make it ATS-friendly, professional, and impactful. Use strong action verbs. Keep every fact, number, name and date exactly as written; never add numbers, percentages, results or experience that are not in the current content. Where a number would help, leave a placeholder like [X%] for the user to fill in. Return only the improved text, no extra commentary.
 
 Section: ${section}
 Current content: ${content}`;
   } else {
-    prompt = `Generate a professional ${section} section for a resume based on this background description. Make it ATS-friendly. Return only the generated text, no extra commentary.
+    prompt = `Generate a professional ${section} section for a resume based on this background description. Make it ATS-friendly. Use only facts from the background; never invent numbers, employers, titles or results. Return only the generated text, no extra commentary.
 
 Section: ${section}
 Background: ${background || content}`;
