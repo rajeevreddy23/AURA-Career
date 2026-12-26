@@ -78,8 +78,19 @@ export function parseBoard(md: string, streaming: boolean): Block[] {
 
 const stripInline = (s: string) => s.replace(/\*\*([^*]+)\*\*/g, '$1').replace(/\*([^*]+)\*/g, '$1').replace(/`([^`]+)`/g, '$1');
 
+const SPOKEN: Record<string, { table: string; diagram: string; code: string; output: string }> = {
+  en: { table: 'I have put a comparison table on the board. Have a look at each row.', diagram: 'Here is a small picture of it on the board.', code: 'Let me write the code on the board.', output: ' And this is the output you should see.' },
+  hi: { table: 'मैंने बोर्ड पर एक तुलना तालिका बनाई है। हर पंक्ति को देखिए।', diagram: 'बोर्ड पर इसका एक छोटा चित्र देखिए।', code: 'अब मैं बोर्ड पर कोड लिखता हूँ।', output: ' और आपको यह आउटपुट दिखना चाहिए।' },
+  te: { table: 'నేను బోర్డు మీద ఒక పోలిక పట్టిక రాశాను. ప్రతి వరుసను చూడండి.', diagram: 'బోర్డు మీద దీని చిన్న చిత్రం చూడండి.', code: 'ఇప్పుడు బోర్డు మీద కోడ్ చూద్దాం.', output: ' మీకు ఈ అవుట్‌పుట్ కనిపించాలి.' },
+  ta: { table: 'பலகையில் ஒரு ஒப்பீட்டு அட்டவணை உள்ளது. ஒவ்வொரு வரிசையையும் பாருங்கள்.', diagram: 'பலகையில் இதன் சிறிய படத்தைப் பாருங்கள்.', code: 'இப்போது பலகையில் குறியீட்டைப் பார்ப்போம்.', output: ' நீங்கள் இந்த வெளியீட்டைக் காண வேண்டும்.' },
+};
+// gender-neutral Hindi for the code line, since teachers of both genders use it
+SPOKEN.hi.code = 'अब बोर्ड पर कोड देखते हैं।';
+
 /** Words the teacher says for a block (no markdown, no emoji). */
-export function speakable(b: Block): string {
+export function speakable(b: Block, lang = 'en'): string {
+  const say = SPOKEN[lang] || SPOKEN.en;
+  const english = (SPOKEN[lang] ? lang : 'en') === 'en';
   const clean = (s: string) => stripInline(s).replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu, '').replace(/\s+/g, ' ').trim();
   switch (b.t) {
     case 'h': return b.level === 2 ? clean(b.text) : '';
@@ -88,10 +99,11 @@ export function speakable(b: Block): string {
     case 'ul': case 'ol': return b.items.map((it, i) => {
       const t = clean(it).replace(/\.$/, '');
       const soft = /^[A-Z][a-z]/.test(t) ? t[0].toLowerCase() + t.slice(1) : t;
+      if (!english) return `${t}.`;
       return `${b.t === 'ol' ? ['First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth'][i] || 'Next' : 'Also'}, ${soft}.`;
     }).join(' ');
-    case 'table': return 'I have put a comparison table on the board. Have a look at each row.';
-    case 'code': return b.lang === 'text' ? 'Here is a small picture of it on the board.' : `Let me write the code on the board.${b.expected ? ' And this is the output you should see.' : ''}`;
+    case 'table': return say.table;
+    case 'code': return b.lang === 'text' ? say.diagram : `${say.code}${b.expected ? say.output : ''}`;
     default: return '';
   }
 }

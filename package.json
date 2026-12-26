@@ -10,7 +10,8 @@
     "start": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "test:voice": "npx --yes tsx@4 tests/voice.test.ts"
   },
   "dependencies": {
     "@headlessui/react": "^2.2.0",

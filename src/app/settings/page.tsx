@@ -14,6 +14,7 @@ import { cn } from '@/lib/utils';
 import { toast } from 'react-hot-toast';
 import { TEACHERS, type TeacherId } from '@/lib/ai/teachers';
 import { playAuraVoice, stopAllVoicePlayback } from '@/lib/ai/voice';
+import VoiceSettingsPanel from '@/components/voice/VoiceSettingsPanel';
 import { downloadText } from '@/lib/utils/clipboard';
 import { deleteCurrentAccount, authErrorMessage } from '@/lib/firebase/auth';
 import {
@@ -291,6 +292,7 @@ export default function SettingsPage() {
                 )}
 
                 {activeSection === 'audio' && (
+                  <div className="space-y-4">
                   <Card>
                     <CardHeader>
                       <CardTitle>Teacher Voice</CardTitle>
@@ -334,6 +336,14 @@ export default function SettingsPage() {
                       </div>
                     </CardContent>
                   </Card>
+                  <Card>
+                    <CardHeader>
+                      <CardTitle>Voices and Languages</CardTitle>
+                      <CardDescription>Language, volume and a voice for each teacher</CardDescription>
+                    </CardHeader>
+                    <CardContent><VoiceSettingsPanel hideSpeed /></CardContent>
+                  </Card>
+                  </div>
                 )}
 
                 {activeSection === 'keyboard' && (

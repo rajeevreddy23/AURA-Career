@@ -1,7 +1,7 @@
 # Ignore backend and local docker setups for Vercel
 backend/
 docker/
-docs/
+/docs/
 scripts/
 Dockerfile
 docker-compose.yml

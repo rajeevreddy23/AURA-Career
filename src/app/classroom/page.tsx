@@ -6,14 +6,18 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import toast from 'react-hot-toast';
 import {
   ArrowLeft, Send, Square, Mic, MicOff, Volume2, VolumeX, ListTree, Brain, Download, Moon, Sun, X, SkipForward,
-  Sparkles, RefreshCw, ChevronDown, GraduationCap, Copy, Check,
+  Sparkles, RefreshCw, ChevronDown, GraduationCap, Copy, Check, Pause, Play, RotateCcw, AudioLines,
 } from 'lucide-react';
 import { useClassroomState } from '@/hooks/useClassroomState';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { getAudioPrefs, languageTag } from '@/lib/preferences';
-import { playAuraVoice, stopAllVoicePlayback } from '@/lib/ai/voice';
+import { playAuraVoice, stopAllVoicePlayback, pauseVoice, resumeVoice } from '@/lib/ai/voice';
+import { getVoiceSettings, setVoiceSettings, DEFAULT_VOICE_SETTINGS } from '@/lib/voice/settings';
+import { detectScriptLanguage } from '@/lib/voice/language';
+import { VOICE_LANGS, VOICE_LANG_LABEL } from '@/lib/voice/config';
+import VoiceSettingsPanel from '@/components/voice/VoiceSettingsPanel';
 import { TEACHERS, getTeacher, type TeacherId } from '@/lib/ai/teachers';
 import { TEACHING_FORMATS } from '@/lib/ai/teacherStyles';
 import { warmPython } from '@/lib/classroom/codeRunner';
@@ -26,6 +30,7 @@ import type { Avatar3DGesture, Avatar3DState } from '@/components/classroom/avat
 interface LessonPos { m: number; s: number }
 interface Thread { id: string; q: string; teacherId: TeacherId; md: string; streaming: boolean; revealed: number[]; at: string; failed?: boolean; lesson?: LessonPos }
 
+const CTRL = 'flex items-center gap-1 rounded-lg border border-border px-2 py-1 font-medium text-foreground transition hover:bg-accent';
 const uid = () => `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 const now = () => new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
@@ -136,6 +141,23 @@ export default function LiveClassroomPage() {
   const [teacherMenu, setTeacherMenu] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
 
+  const [paused, setPaused] = useState(false);
+  // true from the first spoken sentence to the last, so the controls do not flicker between sentences
+  const [narrating, setNarrating] = useState(false);
+  const [showVoice, setShowVoice] = useState(false);
+  const [voiceLang, setVoiceLang] = useState(DEFAULT_VOICE_SETTINGS.language);
+  useEffect(() => {
+    const load = () => setVoiceLang(getVoiceSettings().language);
+    load();
+    const unavailable = (e: Event) => {
+      const l = (e as CustomEvent).detail?.lang as keyof typeof VOICE_LANG_LABEL;
+      toast.error(`No ${VOICE_LANG_LABEL[l] || l} voice is available right now, so this is shown as text only.`, { id: 'voice-unavailable', duration: 5000 });
+    };
+    window.addEventListener('aura:prefs', load); window.addEventListener('aura:voice-unavailable', unavailable);
+    return () => { window.removeEventListener('aura:prefs', load); window.removeEventListener('aura:voice-unavailable', unavailable); };
+  }, []);
+  const teachingLang = voiceLang === 'app' ? language : voiceLang;
+
   const active = threads[threads.length - 1];
   const blocks = useMemo(() => (active ? parseBoard(active.md, active.streaming) : []), [active]);
   const hidden = useMemo(() => hiddenIndexes(blocks, active?.teacherId === 'coach', new Set(active?.revealed || [])), [blocks, active]);
@@ -149,56 +171,71 @@ export default function LiveClassroomPage() {
   const recogRef = useRef<any>(null);
   const lessonCtxRef = useRef('');
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const narr = useRef({ threadId: '', spoken: new Set<number>(), busy: false, token: 0, current: -1, timer: 0 as any });
-  const latest = useRef({ blocks, hidden, streaming, voiceOn, speed, language, teacherId, threadId: active?.id || '' });
-  latest.current = { blocks, hidden, streaming, voiceOn, speed, language, teacherId: active?.teacherId || teacherId, threadId: active?.id || '' };
+  const narr = useRef({ threadId: '', spoken: new Set<number>(), offsets: {} as Record<number, number>, busy: false, token: 0, current: -1, timer: 0 as any, watch: 0 as any, paused: false, stopped: false });
+  const latest = useRef({ blocks, hidden, streaming, voiceOn, speed, language: teachingLang, teacherId, threadId: active?.id || '' });
+  latest.current = { blocks, hidden, streaming, voiceOn, speed, language: teachingLang, teacherId: active?.teacherId || teacherId, threadId: active?.id || '' };
 
-  // ── Narrator: the teacher explains each block of the board once it is written
+  // ── Narrator: the teacher speaks the board sentence by sentence while it is being written
   const cancelSpeech = useCallback(() => {
-    narr.current.token += 1; narr.current.busy = false;
-    clearTimeout(narr.current.timer);
+    const n = narr.current;
+    n.token += 1; n.busy = false; n.paused = false; setPaused(false); setNarrating(false);
+    clearTimeout(n.timer); clearInterval(n.watch);
     stopAllVoicePlayback();
   }, []);
 
   const pump = useCallback(() => {
     const L = latest.current, n = narr.current;
-    if (n.busy || n.threadId !== L.threadId || !L.threadId) return;
-    const idx = L.blocks.findIndex((b, i) => b.done && !n.spoken.has(i) && !L.hidden.has(i));
-    if (idx < 0) {
-      if (!L.streaming) { setTState('idle'); setGesture('idle'); setAction(''); setCaption(''); setActiveIdx(-1); }
+    if (n.busy || n.paused || n.stopped || n.threadId !== L.threadId || !L.threadId) return;
+    const idx = L.blocks.findIndex((b, i) => !n.spoken.has(i) && !L.hidden.has(i));
+    const b = idx >= 0 ? L.blocks[idx] : undefined;
+    // an unfinished paragraph is spoken up to its last complete sentence
+    const full = b && (b.done || b.t === 'p' || b.t === 'quote') ? speakable(b, L.language) : '';
+    const offset = n.offsets[idx] || 0;
+    let text = full.slice(offset);
+    if (b && !b.done) text = /^[^]*[.!?।॥](?=\s)/.exec(text)?.[0] || '';
+    const end = offset + text.length;
+    text = text.trim();
+    if (!b || (!b.done && !text)) {
+      if (!L.streaming) { setNarrating(false); setTState('idle'); setGesture('idle'); setAction(''); setCaption(''); setActiveIdx(-1); }
       else { setTState('idle'); setGesture('explain'); setAction('Writing on the board'); }
       return;
     }
-    const b = L.blocks[idx];
-    const text = speakable(b);
     const { g, label } = gestureFor(b);
     n.current = idx;
     setActiveIdx(idx); setGesture(g); setAction(label);
     if (!text) { n.spoken.add(idx); window.setTimeout(pump, 120); return; }
-    n.busy = true;
+    n.busy = true; setNarrating(true);
     const token = ++n.token;
-    setCaption(text.length > 140 ? sentenceAt(text, 0) : text);
-    const extra = b.t === 'code' ? Math.min(3500, 700 + b.code.length * 10) : 250;
+    const whole = b.done;
+    const extra = !whole ? 0 : b.t === 'code' ? Math.min(3500, 700 + b.code.length * 10) : 250;
     const finish = () => {
       if (token !== n.token) return;
+      clearInterval(n.watch);
       setTState('idle'); setGesture(b.t === 'code' ? 'point' : g);
       n.timer = window.setTimeout(() => {
         if (token !== n.token) return;
-        n.spoken.add(idx); n.busy = false; setCaption(''); pump();
+        n.offsets[idx] = end; if (whole) n.spoken.add(idx);
+        n.busy = false; setCaption(''); pump();
       }, extra);
     };
-    const timerMode = () => { setTState('idle'); n.timer = window.setTimeout(finish, Math.max(1200, (text.length / (15 * L.speed)) * 1000)); };
+    // text pace, used when the voice is muted or no voice exists for this language
+    const timerMode = () => { setTState('idle'); setCaption(sentenceAt(text, 0)); n.timer = window.setTimeout(finish, Math.max(1200, (text.length / (15 * L.speed)) * 1000)); };
     if (!L.voiceOn) { timerMode(); return; }
     let started = false;
-    // watchdog: if the voice never reports that it finished, move on so the class cannot freeze
-    const maxMs = Math.max(6000, (text.length / (9 * L.speed)) * 1000 + 4000);
-    n.timer = window.setTimeout(() => { if (token !== n.token) return; stopAllVoicePlayback(); finish(); }, maxMs);
+    // watchdog: if the voice goes silent for too long, move on so the class cannot freeze
+    let alive = Date.now();
+    n.watch = window.setInterval(() => {
+      if (token !== n.token) return;
+      if (n.paused) alive = Date.now();
+      else if (Date.now() - alive > 45000) { stopAllVoicePlayback(); finish(); }
+    }, 1000);
     setTState('speaking');
     playAuraVoice({
       text, teacherId: L.teacherId, speed: L.speed, lang: L.language,
       onStart: () => { if (token !== n.token) return; started = true; setTState('speaking'); },
-      onBoundary: (_w, ci) => { if (token !== n.token || text.length <= 140) return; setCaption(sentenceAt(text, ci)); },
-      onEnd: () => { if (token !== n.token) return; clearTimeout(n.timer); if (!started) { timerMode(); return; } finish(); },
+      onSentence: sentence => { if (token !== n.token) return; alive = Date.now(); setTState('speaking'); setCaption(sentence); },
+      onBoundary: () => { alive = Date.now(); },
+      onEnd: () => { if (token !== n.token) return; if (!started) { clearInterval(n.watch); timerMode(); return; } finish(); },
     });
   }, []);
 
@@ -209,6 +246,22 @@ export default function LiveClassroomPage() {
     const n = narr.current;
     if (n.busy) { cancelSpeech(); window.setTimeout(pump, 50); }
   }, [voiceOn]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const togglePause = () => {
+    const n = narr.current;
+    n.paused = !n.paused; setPaused(n.paused);
+    if (n.paused) { pauseVoice(); setTState('idle'); }
+    else { resumeVoice(); if (n.busy) setTState('speaking'); else pump(); }
+  };
+  const stopSpeech = () => { narr.current.stopped = true; cancelSpeech(); setTState('idle'); setGesture('idle'); setAction(''); setCaption(''); setActiveIdx(-1); };
+  const replay = () => {
+    cancelSpeech();
+    narr.current = { ...narr.current, threadId: active?.id || '', spoken: new Set(), offsets: {}, busy: false, current: -1, stopped: false, paused: false };
+    lastUserScroll.current = 0;
+    if (!voiceOn) setVoiceOn(true);
+    latest.current.voiceOn = true;
+    pump();
+  };
 
   const skipSpeech = () => {
     const n = narr.current;
@@ -236,7 +289,9 @@ export default function LiveClassroomPage() {
     const tid = opts.teacher || teacherId;
     if (opts.teacher && opts.teacher !== teacherId) { setTeacherId(opts.teacher); localStorage.setItem('aura_teacher', opts.teacher); }
     const id = uid();
-    narr.current = { ...narr.current, threadId: id, spoken: new Set(), busy: false, current: -1 };
+    narr.current = { ...narr.current, threadId: id, spoken: new Set(), offsets: {}, busy: false, current: -1, stopped: false, paused: false };
+    // answer in the script the student typed in, otherwise in the chosen language
+    const answerLang = (getVoiceSettings().autoDetect && detectScriptLanguage(q)) || teachingLang;
     lastUserScroll.current = 0;
     const history = threads.slice(-3).flatMap(t => [{ role: 'student' as const, text: t.q }, { role: 'teacher' as const, text: t.md }]);
     setThreads(ts => [...ts.map(t => ({ ...t, streaming: false })), { id, q, teacherId: tid, md: '', streaming: true, revealed: [], at: now(), lesson: opts.lesson }]);
@@ -247,7 +302,7 @@ export default function LiveClassroomPage() {
     try {
       const res = await fetch('/api/classroom/answer', {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ac.signal,
-        body: JSON.stringify({ question: q, teacherId: tid, courseTitle, lessonContext: opts.ctx ?? lessonCtxRef.current, history, language }),
+        body: JSON.stringify({ question: q, teacherId: tid, courseTitle, lessonContext: opts.ctx ?? lessonCtxRef.current, history, language: answerLang }),
       });
       if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);
       const reader = res.body.getReader(); const dec = new TextDecoder();
@@ -267,9 +322,9 @@ export default function LiveClassroomPage() {
       setThreads(ts => ts.map(t => (t.id === id ? { ...t, md: t.md || '## Something went wrong\n\nI could not reach the AI service. Please try again in a moment.', streaming: false, failed: true } : t)));
       toast.error('Could not reach the AI teacher. Try again.');
     }
-  }, [teacherId, threads, courseTitle, uidForLog, cancelSpeech, language]);
+  }, [teacherId, threads, courseTitle, uidForLog, cancelSpeech, teachingLang]);
 
-  const stopAnswer = () => { abortRef.current?.abort(); cancelSpeech(); setTState('idle'); setGesture('idle'); setAction(''); setCaption(''); };
+  const stopAnswer = () => { abortRef.current?.abort(); narr.current.stopped = true; cancelSpeech(); setTState('idle'); setGesture('idle'); setAction(''); setCaption(''); };
 
   const reveal = (threadId: string, idx: number) => {
     setThreads(ts => ts.map(t => (t.id === threadId && !t.revealed.includes(idx) ? { ...t, revealed: [...t.revealed, idx] } : t)));
@@ -280,6 +335,8 @@ export default function LiveClassroomPage() {
 
   const switchTeacher = (id: TeacherId) => {
     if (id === teacherId) return;
+    // the previous teacher stops talking at once
+    narr.current.stopped = true; cancelSpeech(); setTState('idle'); setCaption(''); setActiveIdx(-1);
     setTeacherId(id); localStorage.setItem('aura_teacher', id);
     const p = new URLSearchParams(params.toString()); p.set('teacher', id);
     router.replace(`/classroom?${p.toString()}`, { scroll: false });
@@ -295,7 +352,7 @@ export default function LiveClassroomPage() {
     setCaption(text);
     if (!voiceOn) { window.setTimeout(() => { setAction(''); setCaption(''); setGesture('idle'); }, 5000); return; }
     setTState('speaking');
-    playAuraVoice({ text, teacherId, speed, lang: language, onStart: () => setTState('speaking'), onEnd: () => { setTState('idle'); setGesture('idle'); setAction(''); setCaption(''); } });
+    playAuraVoice({ text, teacherId, speed, lang: teachingLang, onStart: () => setTState('speaking'), onEnd: () => { setTState('idle'); setGesture('idle'); setAction(''); setCaption(''); } });
   };
 
   // ── Lessons (course outline) → ask the teacher to teach one
@@ -343,7 +400,7 @@ export default function LiveClassroomPage() {
     const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     if (!SR) { toast.error('Voice input is not supported in this browser. Try Chrome or Edge.'); return; }
     if (listening) { recogRef.current?.stop(); return; }
-    const r = new SR(); r.lang = language === 'en' ? 'en-IN' : languageTag(language).replace('cmn-CN', 'zh-CN').replace('ar-XA', 'ar-SA'); r.interimResults = true; r.continuous = false;
+    const r = new SR(); r.lang = teachingLang === 'en' ? 'en-IN' : languageTag(teachingLang).replace('cmn-CN', 'zh-CN').replace('ar-XA', 'ar-SA'); r.interimResults = true; r.continuous = false;
     r.onresult = (e: any) => setInput(Array.from(e.results).map((x: any) => x[0].transcript).join(' '));
     r.onend = () => setListening(false); r.onerror = () => setListening(false);
     recogRef.current = r; setListening(true); r.start();
@@ -391,6 +448,11 @@ export default function LiveClassroomPage() {
           <select value={speed} onChange={e => setSpeed(Number(e.target.value))} aria-label="Speaking speed" className="hidden h-9 rounded-xl border border-border bg-card px-2 text-xs text-foreground sm:block">
             {Array.from(new Set([0.8, 1, 1.15, 1.3, 1.5, speed])).sort((a, b) => a - b).map(s => <option key={s} value={s}>{s}x</option>)}
           </select>
+          <select value={voiceLang} aria-label="Teaching and voice language" onChange={e => { stopSpeech(); setVoiceSettings({ language: e.target.value as typeof voiceLang }); }} className="hidden sm:block h-9 max-w-[5.5rem] rounded-xl border border-border bg-card px-1 text-xs text-foreground">
+            <option value="app">Auto</option>
+            {VOICE_LANGS.map(l => <option key={l} value={l}>{VOICE_LANG_LABEL[l]}</option>)}
+          </select>
+          <button onClick={() => { stopSpeech(); setShowVoice(true); }} aria-label="Voice settings" title="Voice settings" className="grid h-9 w-9 place-items-center rounded-xl border border-border text-muted-foreground transition hover:bg-accent hover:text-foreground"><AudioLines className="h-4 w-4" /></button>
           <button onClick={() => setShowLessons(true)} aria-label="Lessons" className="flex h-9 items-center gap-1.5 rounded-xl border border-border px-2.5 text-xs font-medium text-muted-foreground transition hover:bg-accent hover:text-foreground sm:px-3"><ListTree className="h-4 w-4" /><span className="hidden sm:inline">Lessons</span></button>
           <button onClick={() => setShowQuiz(true)} aria-label="Quiz" className="flex h-9 items-center gap-1.5 rounded-xl border border-border px-2.5 text-xs font-medium text-muted-foreground transition hover:bg-accent hover:text-foreground sm:px-3"><Brain className="h-4 w-4" /><span className="hidden sm:inline">Quiz</span></button>
           <button onClick={downloadNotes} className="hidden h-9 w-9 place-items-center rounded-xl border border-border text-muted-foreground transition hover:bg-accent hover:text-foreground sm:grid" aria-label="Download notes" title="Download notes"><Download className="h-4 w-4" /></button>
@@ -410,7 +472,12 @@ export default function LiveClassroomPage() {
               </div>
               <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
                 {streaming && <span className="flex items-center gap-1.5 text-primary"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-primary" />writing…</span>}
-                {tState === 'speaking' && <button onClick={skipSpeech} className="flex items-center gap-1 rounded-lg border border-border px-2 py-1 font-medium text-foreground transition hover:bg-accent"><SkipForward className="h-3 w-3" />Skip</button>}
+                {(narrating || tState === 'speaking' || paused) && <>
+                  <button onClick={togglePause} aria-label={paused ? 'Resume voice' : 'Pause voice'} className={CTRL}>{paused ? <Play className="h-3 w-3" /> : <Pause className="h-3 w-3" />}<span className="hidden sm:inline">{paused ? 'Resume' : 'Pause'}</span></button>
+                  <button onClick={stopSpeech} aria-label="Stop voice" className={CTRL}><Square className="h-3 w-3" /><span className="hidden sm:inline">Stop</span></button>
+                  <button onClick={skipSpeech} aria-label="Skip" className={CTRL}><SkipForward className="h-3 w-3" /><span className="hidden sm:inline">Skip</span></button>
+                </>}
+                {active && <button onClick={replay} aria-label="Replay voice" className={CTRL}><RotateCcw className="h-3 w-3" /><span className="hidden sm:inline">Replay</span></button>}
               </div>
             </div>
 
@@ -539,6 +606,15 @@ export default function LiveClassroomPage() {
               ))}
             </div>
           </aside>
+        </div>
+      )}
+
+      {showVoice && (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-black/50 p-3" role="dialog" aria-modal="true" aria-label="Voice settings" onClick={() => setShowVoice(false)}>
+          <div className="max-h-[85dvh] w-full max-w-lg overflow-y-auto rounded-2xl border border-border bg-background p-4" onClick={e => e.stopPropagation()}>
+            <div className="mb-3 flex items-center justify-between"><h2 className="text-base font-semibold">Voice settings</h2><button onClick={() => setShowVoice(false)} aria-label="Close" className="grid h-8 w-8 place-items-center rounded-lg border border-border"><X className="h-4 w-4" /></button></div>
+            <VoiceSettingsPanel onSpeedChange={setSpeed} />
+          </div>
         </div>
       )}
 
