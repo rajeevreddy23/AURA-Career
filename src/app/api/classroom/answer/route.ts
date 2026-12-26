@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server';
 import { streamLLMText } from '@/lib/ai/llmStream';
-import { buildClassroomSystem, buildFallbackAnswer, TEACHING_FORMATS } from '@/lib/ai/teacherStyles';
+import { buildClassroomSystem, TEACHING_FORMATS } from '@/lib/ai/teacherStyles';
 import { getTeacher } from '@/lib/ai/teachers';
 
 export const maxDuration = 60;
@@ -52,11 +52,12 @@ export async function POST(req: NextRequest) {
           any = true;
           controller.enqueue(encoder.encode(chunk));
         }
-      } catch { /* fall through to fallback */ }
+      } catch { /* handled below */ }
       clearTimeout(kill);
       try {
-        if (!any && !req.signal?.aborted) controller.enqueue(encoder.encode(buildFallbackAnswer(teacher.id, question, body.lessonContext)));
-        controller.close();
+        // never pass off a prewritten text as an answer: fail, and the classroom says the AI is unreachable
+        if (!any && !req.signal?.aborted) controller.error(new Error('ai_unavailable'));
+        else controller.close();
       } catch { /* the reader already went away */ }
     },
   });

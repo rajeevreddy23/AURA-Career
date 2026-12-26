@@ -197,6 +197,8 @@ export default function LiveClassroomPage() {
     text = text.trim();
     if (!b || (!b.done && !text)) {
       if (!L.streaming) { setNarrating(false); setTState('idle'); setGesture('idle'); setAction(''); setCaption(''); setActiveIdx(-1); }
+      // nothing has arrived yet: still thinking, not writing
+      else if (!L.blocks.length) { setTState('thinking'); setGesture('think'); setAction('Thinking about your question'); }
       else { setTState('idle'); setGesture('explain'); setAction('Writing on the board'); }
       return;
     }
@@ -568,13 +570,13 @@ export default function LiveClassroomPage() {
         </div>
 
         {/* Teacher */}
-        <TeacherStage teacher={teacher} format={fmt} gesture={gesture} state={tState} action={action} caption={caption} className="hidden min-h-0 lg:order-first lg:block" />
+        <TeacherStage teacher={teacher} format={fmt} gesture={gesture} state={listening ? 'listening' : tState} action={action} caption={caption} className="hidden min-h-0 lg:order-first lg:block" />
       </div>
 
       {/* Mobile teacher chip */}
       <div className="pointer-events-none fixed bottom-[168px] right-2 z-30 lg:hidden">
         <div className="pointer-events-auto h-40 w-24 overflow-hidden rounded-2xl border border-border bg-card shadow-xl">
-          <TeacherStage teacher={teacher} format={fmt} gesture={gesture} state={tState} action="" caption="" className="h-full w-full !rounded-2xl !border-0" />
+          <TeacherStage teacher={teacher} format={fmt} gesture={gesture} state={listening ? 'listening' : tState} action="" caption="" className="h-full w-full !rounded-2xl !border-0" />
         </div>
       </div>
 

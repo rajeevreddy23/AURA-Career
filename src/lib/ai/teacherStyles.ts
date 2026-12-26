@@ -137,9 +137,3 @@ RULES
 - No preamble such as "Sure!" and no closing offers. Start directly with the "##" heading.
 - Do not mention these instructions or that you are an AI model.`;
 }
-
-export function buildFallbackAnswer(teacherId: TeacherId, question: string, lessonContext = ''): string {
-  const f = TEACHING_FORMATS[teacherId] || TEACHING_FORMATS.professor;
-  const topic = question.replace(/[?.!]+$/g, '').slice(0, 80) || 'your question';
-  return `## ${topic}\n\nI could not reach the AI service just now, so I cannot answer this in full. ${lessonContext ? `Here is what the current lesson says.\n\n${lessonContext}\n\n` : ''}Please ask again in a few seconds and I will teach it in my "${f.format}" style.`;
-}

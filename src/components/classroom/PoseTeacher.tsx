@@ -7,7 +7,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { getSpeechFrame } from '@/lib/ai/voice';
-import { nextFrame } from '@/lib/classroom/lipsync';
+import { ACTIONS, actionFor, bodyPose, step, type Playhead, type Pose } from '@/lib/classroom/lipsync';
 import { MOUTH_OPEN } from '@/lib/classroom/mouth-open';
 import { GESTURE_POSES, HALF_BODY, POSES, poseSrc } from '@/lib/classroom/poses';
 import type { Avatar3DGesture, Avatar3DState } from './avatarTypes';
@@ -197,13 +197,19 @@ export default function PoseTeacher({ teacherStyle, gesture = 'idle', state = 'i
   live.current = { state, gesture, forceMouth };
 
   useEffect(() => {
-    let raf = 0, open = 0, bob = 0, env = 0, talkAmt = 0, ph = 0, frameClock = 0, idx = 0, held = 0, last = performance.now();
+    let raf = 0, open = 0, bob = 0, env = 0, talkAmt = 0, ph = 0, frameClock = 0, last = performance.now();
     const t0 = last;
+    let head: Playhead | null = null, headDir = '', lastGesture = '', since = 0;
+    const pose: Pose = { x: 0, y: 0, rot: 0, scale: 1 };
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const tick = () => {
       raf = requestAnimationFrame(tick);
       const now = performance.now(); const dt = Math.min(0.05, (now - last) / 1000); last = now;
       const time = (now - t0) / 1000;
-      const { state: st, gesture: g, forceMouth: fm } = live.current;
+      const { state: st, gesture: asked, forceMouth: fm } = live.current;
+      // a wave or a cheer is a moment, not a loop: after a few seconds carry on explaining or resting
+      if (asked !== lastGesture) { lastGesture = asked; since = time; }
+      const g = (asked === 'wave' || asked === 'celebrate') && time - since > 2.5 ? (st === 'speaking' ? 'explain' : 'idle') : asked;
       const sf = getSpeechFrame();
       const target = fm !== undefined ? fm : st === 'speaking' && sf?.active ? Math.max(0, Math.min(1, sf.mouth)) : 0;
       open += (target - open) * 0.45;
@@ -218,21 +224,25 @@ export default function PoseTeacher({ teacherStyle, gesture = 'idle', state = 'i
       for (const wk of Object.values(warps.current)) wk?.draw(wp);
       const fs = fsRef.current;
       if (fs && frameRef.current) {
-        // 12 times a second, move to the nearby frame whose mouth matches the voice; rest when not speaking
+        if (headDir !== fs.dir) { headDir = fs.dir; head = { i: ACTIONS[fs.dir].rest[1], dir: -1, held: 0 }; }
+        // speaking runs at 12 frames a second, waiting and thinking are calmer
         frameClock += dt;
-        if (!talking) { idx = 0; held = 0; frameClock = 0; }
-        else if (frameClock >= 1 / 12) {
+        const action = actionFor(st, g);
+        const lively = talking || action === 'wave' || action === 'celebrate';
+        if (!still && frameClock >= (lively ? 1 / 12 : 1 / 6)) {
           frameClock = 0;
-          const next = nextFrame(idx % fs.n, MOUTH_OPEN[fs.dir], sf?.active ? open : 0, held);
-          held = next === idx ? held + 1 : 0; idx = next;
+          head = step(head!, ACTIONS[fs.dir][action], MOUTH_OPEN[fs.dir], talking ? (sf?.active ? open : 0) : null);
         }
+        const idx = head!.i;
         const src = `/teachers/frames/${fs.dir}/${String(idx).padStart(3, '0')}.webp`;
         if (frameRef.current.getAttribute('data-src') !== src) { frameRef.current.setAttribute('data-src', src); frameRef.current.src = src; }
       }
-      const sway = Math.sin(time * 0.9) * (talking ? 0.9 : 0.45) + (g === 'think' ? 0.6 : 0);
-      const breathe = 1 + Math.sin(time * 1.7) * 0.006;
-      const shift = Math.sin(time * 0.45) * (talking ? 3 : 1.5);
-      if (bodyRef.current) bodyRef.current.style.transform = `translateX(${shift}px) translateY(${-bob * 3}px) rotate(${sway}deg) scaleY(${breathe})`;
+      if (!still) {
+        // ease toward the target so changes of mood are never abrupt
+        const target = bodyPose(st, g, time, talking ? open : 0);
+        for (const k of ['x', 'y', 'rot', 'scale'] as const) pose[k] += (target[k] - pose[k]) * 0.12;
+        if (bodyRef.current) bodyRef.current.style.transform = `translate(${pose.x}px, ${pose.y}px) rotate(${pose.rot}deg) scale(${pose.scale})`;
+      }
       for (const el of Object.values(mouthRefs.current)) {
         if (!el) continue;
         const rounded = sf?.rounded ?? 0;
