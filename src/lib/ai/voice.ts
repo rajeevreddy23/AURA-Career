@@ -83,6 +83,24 @@ async function fetchAudio(text: string, teacherId: string, lang: string, voice: 
   } catch { return null; } finally { clearTimeout(timer); signal.removeEventListener('abort', abort); }
 }
 
+/** Loudness of the recording in 40 ms steps (0..1), so the mouth follows the real speech. */
+const ENVELOPE_STEP = 0.04;
+async function loudness(blob: Blob): Promise<number[] | null> {
+  try {
+    const Ctx = window.OfflineAudioContext || (window as unknown as { webkitOfflineAudioContext: typeof OfflineAudioContext }).webkitOfflineAudioContext;
+    const audio = await new Ctx(1, 1, 24000).decodeAudioData(await blob.arrayBuffer());
+    const data = audio.getChannelData(0), size = Math.max(1, Math.round(audio.sampleRate * ENVELOPE_STEP));
+    const rms: number[] = [];
+    for (let i = 0; i < data.length; i += size) {
+      let sum = 0; const end = Math.min(data.length, i + size);
+      for (let j = i; j < end; j++) sum += data[j] * data[j];
+      rms.push(Math.sqrt(sum / (end - i)));
+    }
+    const peak = [...rms].sort((a, b) => a - b)[Math.floor(rms.length * 0.95)] || 0;
+    return peak > 0 ? rms.map(x => Math.min(1, x / peak)) : null;
+  } catch { return null; }
+}
+
 async function deviceVoices(): Promise<SpeechSynthesisVoice[]> {
   const synth = window.speechSynthesis;
   if (!synth) return [];
@@ -153,7 +171,7 @@ export function playAuraVoice(options: PlayVoiceOptions): StopPlaybackHandle {
     options.onSentence?.(s.text, s.lang);
   };
   // word highlighting and mouth movement, estimated from the playback position
-  const animate = (s: (typeof sentences)[number], progress: () => number) => {
+  const animate = (s: (typeof sentences)[number], progress: () => number, level?: () => number | undefined) => {
     const words = Array.from(s.text.matchAll(/\S+/g));
     let last = -1; const t0 = performance.now();
     const tick = () => {
@@ -162,7 +180,10 @@ export function playAuraVoice(options: PlayVoiceOptions): StopPlaybackHandle {
         const i = Math.min(words.length - 1, Math.floor(progress() * words.length));
         if (i !== last) { last = i; frame.word = words[i][0]; options.onBoundary?.(words[i][0], s.start + (words[i].index || 0)); }
         frame.active = true;
-        frame.mouth += (0.12 + Math.max(0, Math.sin((performance.now() - t0) / 1000 * 22 * speed)) * 0.6 - frame.mouth) * 0.4;
+        // real loudness when we have the recording; device voices expose no audio, so estimate
+        const heard = level?.();
+        const goal = heard ?? 0.12 + Math.max(0, Math.sin((performance.now() - t0) / 1000 * 22 * speed)) * 0.6;
+        frame.mouth += (goal - frame.mouth) * (heard === undefined ? 0.4 : 0.6);
         frame.rounded = /[ou]/i.test(frame.word) ? 0.6 : 0.05;
       }
       raf = requestAnimationFrame(tick);
@@ -176,7 +197,9 @@ export function playAuraVoice(options: PlayVoiceOptions): StopPlaybackHandle {
     const done = (ok: boolean) => { if (settled) return; settled = true; a.onended = a.onerror = a.onplaying = null; interrupt = null; sounding = null; cancelAnimationFrame(raf); URL.revokeObjectURL(url); resolve(ok); };
     interrupt = () => done(true);
     a.onended = () => done(true); a.onerror = () => done(false);
-    a.onplaying = () => { speaking(s); animate(s, () => (a.duration ? a.currentTime / a.duration : 0)); };
+    let env: number[] | null = null;
+    loudness(blob).then(e => { env = e; });
+    a.onplaying = () => { speaking(s); animate(s, () => (a.duration ? a.currentTime / a.duration : 0), () => env?.[Math.floor(a.currentTime / ENVELOPE_STEP)]); };
     a.src = url; a.defaultPlaybackRate = speed; a.playbackRate = speed; a.volume = getVoiceSettings().volume;
     sounding = 'audio';
     a.play().then(() => { if (paused) a.pause(); }).catch(e => { if (e?.name !== 'AbortError') done(false); });

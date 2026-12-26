@@ -7,6 +7,8 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { getSpeechFrame } from '@/lib/ai/voice';
+import { nextFrame } from '@/lib/classroom/lipsync';
+import { MOUTH_OPEN } from '@/lib/classroom/mouth-open';
 import { GESTURE_POSES, HALF_BODY, POSES, poseSrc } from '@/lib/classroom/poses';
 import type { Avatar3DGesture, Avatar3DState } from './avatarTypes';
 
@@ -26,13 +28,13 @@ interface Props {
 const TEACHERS = ['professor', 'friend', 'simplifier', 'coach', 'expert'];
 
 /* Real motion: frame sequences cut from the teacher videos (hands, arms and legs move between frames).
- * Keyed by teacher id; m = mouth [x, y, width] as fractions of the frame. */
-const FRAME_SET: Record<string, { dir: string; n: number; a: number; m: [number, number, number] }> = {
-  professor: { dir: 'pravalika', n: 80, a: 360 / 576, m: [0.44, 0.23, 0.07] },
-  expert: { dir: 'rajeev', n: 80, a: 310 / 565, m: [0.5, 0.155, 0.065] },
-  simplifier: { dir: 'srihita', n: 80, a: 315 / 542, m: [0.52, 0.165, 0.06] },
-  coach: { dir: 'madhu', n: 80, a: 293 / 558, m: [0.5, 0.17, 0.05] },
-  friend: { dir: 'navya', n: 80, a: 351 / 605, m: [0.51, 0.19, 0.05] },
+ * Keyed by teacher id. The mouth in each frame is the artwork's own; see lib/classroom/lipsync. */
+const FRAME_SET: Record<string, { dir: string; n: number; a: number }> = {
+  professor: { dir: 'pravalika', n: 80, a: 360 / 576 },
+  expert: { dir: 'rajeev', n: 80, a: 310 / 565 },
+  simplifier: { dir: 'srihita', n: 80, a: 315 / 542 },
+  coach: { dir: 'madhu', n: 80, a: 293 / 558 },
+  friend: { dir: 'navya', n: 80, a: 351 / 605 },
 };
 
 
@@ -195,7 +197,7 @@ export default function PoseTeacher({ teacherStyle, gesture = 'idle', state = 'i
   live.current = { state, gesture, forceMouth };
 
   useEffect(() => {
-    let raf = 0, open = 0, bob = 0, env = 0, talkAmt = 0, ph = 0, frameClock = 0, last = performance.now();
+    let raf = 0, open = 0, bob = 0, env = 0, talkAmt = 0, ph = 0, frameClock = 0, idx = 0, held = 0, last = performance.now();
     const t0 = last;
     const tick = () => {
       raf = requestAnimationFrame(tick);
@@ -216,9 +218,14 @@ export default function PoseTeacher({ teacherStyle, gesture = 'idle', state = 'i
       for (const wk of Object.values(warps.current)) wk?.draw(wp);
       const fs = fsRef.current;
       if (fs && frameRef.current) {
-        // the clip only plays while the teacher is actually speaking; otherwise he/she waits in the first (resting) frame
-        if (talking) frameClock += dt * 8; else frameClock = 0;
-        const idx = Math.floor(frameClock) % fs.n;
+        // 12 times a second, move to the nearby frame whose mouth matches the voice; rest when not speaking
+        frameClock += dt;
+        if (!talking) { idx = 0; held = 0; frameClock = 0; }
+        else if (frameClock >= 1 / 12) {
+          frameClock = 0;
+          const next = nextFrame(idx % fs.n, MOUTH_OPEN[fs.dir], sf?.active ? open : 0, held);
+          held = next === idx ? held + 1 : 0; idx = next;
+        }
         const src = `/teachers/frames/${fs.dir}/${String(idx).padStart(3, '0')}.webp`;
         if (frameRef.current.getAttribute('data-src') !== src) { frameRef.current.setAttribute('data-src', src); frameRef.current.src = src; }
       }
@@ -285,14 +292,6 @@ export default function PoseTeacher({ teacherStyle, gesture = 'idle', state = 'i
           <div className="absolute bottom-0 left-1/2 -translate-x-1/2" style={{ width: w, height: h }}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img ref={frameRef} src={`/teachers/frames/${fset.dir}/000.webp`} alt="" draggable={false} className="h-full w-full select-none object-contain" />
-            <div ref={el => { mouthRefs.current['f'] = el; }} aria-hidden className="pointer-events-none absolute"
-              style={{
-                left: `${fset.m[0] * 100}%`, top: `${fset.m[1] * 100}%`, width: `${fset.m[2] * 100}%`, aspectRatio: '1.9',
-                borderRadius: '45% 45% 55% 55% / 35% 35% 65% 65%',
-                background: 'radial-gradient(ellipse at 50% 92%, #c9626a 0 26%, transparent 28%), linear-gradient(to bottom, #f4eeea 0 13%, #4a1517 15% 100%)',
-                boxShadow: '0 0 0 1.5px rgba(196,104,104,0.85), 0 0 3px 1px rgba(120,40,40,0.35)',
-                opacity: 0, transformOrigin: '50% 38%',
-              }} />
           </div>
         </div>
       </div>
